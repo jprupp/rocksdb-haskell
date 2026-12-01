@@ -1,4 +1,4 @@
-## 2.9.0
+## 2.8.1
 
 ### Added
 - Table files written outside a database and taken in whole: `withSstFile`

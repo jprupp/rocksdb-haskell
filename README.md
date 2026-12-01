@@ -193,7 +193,7 @@ it, or has an older version, add it to `stack.yaml`:
 
 ```yaml
 extra-deps:
-  - rocksdb-haskell-jprupp-2.9.0
+  - rocksdb-haskell-jprupp-2.8.1
 ```
 
 With `stack --nix`, add RocksDB to the Nix packages:
