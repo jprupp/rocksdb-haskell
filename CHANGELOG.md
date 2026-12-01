@@ -1,4 +1,14 @@
-## Unreleased
+## 2.9.0
+
+### Added
+- Table files written outside a database and taken in whole: `withSstFile`
+  and `sstPut` write one from keys in rising order, and `ingestFiles` and
+  `ingestFilesCF` hand files to a database, moved or copied, all or none
+  (`rocksdb_sstfilewriter_*` and `rocksdb_ingest_external_file` of the C
+  API). A load of millions of sorted keys then costs one sequential write,
+  on as many threads as there are files, with no log, no memtable and no
+  compaction. A file has the default options of RocksDB and no Bloom
+  filter.
 
 ### Changed
 - CI runs through the workflow that the Haskell packages of jprupp share in

@@ -391,6 +391,42 @@ plainSpec = do
       let kvs = [(key i, C.pack (show i)) | i <- [1 .. 20000]]
       write db (map (uncurry Put) kvs)
       withIter db forwards `shouldReturn` kvs
+  describe "Table files written apart" $ do
+    it "are read back from the database that takes them in, in a column family too" $ \db ->
+      withTempPath $ \dir -> do
+        other <- firstFamily db
+        let low = [(key i, C.pack (show i)) | i <- [1 .. 5000]]
+            high = [(key i, C.pack (show i)) | i <- [5001 .. 10000]]
+        forM_ [("low", low), ("high", high)] $ \(name, kvs) ->
+          withSstFile (dir </> name) (\w -> mapM_ (uncurry (sstPut w)) kvs)
+        put db "before" "v"
+        ingestFiles db False [dir </> "low", dir </> "high"]
+        withIter db forwards `shouldReturn` (("before", "v") : low <> high)
+        -- copied, not moved: the same files go to another column family
+        ingestFilesCF db other True [dir </> "low", dir </> "high"]
+        withIterCF db other forwards `shouldReturn` (low <> high)
+    it "replace a key that the database has" $ \db ->
+      withTempPath $ \dir -> do
+        put db "k" "old"
+        withSstFile (dir </> "one") (\w -> sstPut w "k" "new")
+        ingestFiles db True [dir </> "one"]
+        get db "k" `shouldReturn` Just "new"
+    it "refuse a key that does not come after the one before, and a file with none" $ \_ ->
+      withTempPath $ \dir -> do
+        unordered <- try (withSstFile (dir </> "one") (\w -> sstPut w "b" "1" >> sstPut w "a" "2"))
+        either (isPrefixOf "sst_put" . ioeGetErrorString) (const False) unordered `shouldBe` True
+        empty <- try (withSstFile (dir </> "two") (\_ -> return ()))
+        either (isPrefixOf "sst_finish" . ioeGetErrorString) (const False) empty `shouldBe` True
+    it "are taken when their ranges of keys overlap, and a file that is no table file is refused" $ \db ->
+      withTempPath $ \dir -> do
+        withSstFile (dir </> "one") (\w -> sstPut w "a" "1" >> sstPut w "c" "1")
+        withSstFile (dir </> "two") (\w -> sstPut w "b" "2")
+        ingestFiles db False [dir </> "one", dir </> "two"]
+        withIter db forwards `shouldReturn` [("a", "1"), ("b", "2"), ("c", "1")]
+        BS.writeFile (dir </> "three") "not a table file"
+        refused <- try (ingestFiles db False [dir </> "three"])
+        either (isPrefixOf "ingest" . ioeGetErrorString) (const False) refused `shouldBe` True
+        ingestFiles db False []
   describe "Iterators" $ do
     it "is invalid on an empty database" $ \db ->
       withIter db $ \itr -> do

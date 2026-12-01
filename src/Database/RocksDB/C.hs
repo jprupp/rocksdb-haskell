@@ -164,6 +164,23 @@ module Database.RocksDB.C
     c_rocksdb_writeoptions_create,
     c_rocksdb_writeoptions_destroy,
     c_rocksdb_free,
+
+    -- * Table files written apart and ingested
+    SstFileWriter,
+    EnvOptions,
+    IngestOptions,
+    c_rocksdb_envoptions_create,
+    c_rocksdb_envoptions_destroy,
+    c_rocksdb_sstfilewriter_create,
+    c_rocksdb_sstfilewriter_open,
+    c_rocksdb_sstfilewriter_put,
+    c_rocksdb_sstfilewriter_finish,
+    c_rocksdb_sstfilewriter_destroy,
+    c_rocksdb_ingestexternalfileoptions_create,
+    c_rocksdb_ingestexternalfileoptions_set_move_files,
+    c_rocksdb_ingestexternalfileoptions_destroy,
+    c_rocksdb_ingest_external_file,
+    c_rocksdb_ingest_external_file_cf,
   )
 where
 
@@ -1047,3 +1064,95 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writeoptions_destroy"
 -- | Binding to @rocksdb_free@.
 foreign import ccall safe "rocksdb/c.h rocksdb_free"
   c_rocksdb_free :: CString -> IO ()
+
+--
+-- Table files written apart and ingested
+--
+
+-- | Opaque @rocksdb_sstfilewriter_t@.
+data LSstFileWriter
+
+-- | A writer of one table file outside any database.
+type SstFileWriter = Ptr LSstFileWriter
+
+-- | Opaque @rocksdb_envoptions_t@.
+data LEnvOptions
+
+-- | How a table file writer opens its file.
+type EnvOptions = Ptr LEnvOptions
+
+-- | Opaque @rocksdb_ingestexternalfileoptions_t@.
+data LIngestOptions
+
+-- | How a database takes table files in.
+type IngestOptions = Ptr LIngestOptions
+
+-- | Binding to @rocksdb_envoptions_create@.
+foreign import ccall safe "rocksdb/c.h rocksdb_envoptions_create"
+  c_rocksdb_envoptions_create :: IO EnvOptions
+
+-- | Binding to @rocksdb_envoptions_destroy@.
+foreign import ccall safe "rocksdb/c.h rocksdb_envoptions_destroy"
+  c_rocksdb_envoptions_destroy :: EnvOptions -> IO ()
+
+-- | Binding to @rocksdb_sstfilewriter_create@.
+foreign import ccall safe "rocksdb/c.h rocksdb_sstfilewriter_create"
+  c_rocksdb_sstfilewriter_create :: EnvOptions -> Options -> IO SstFileWriter
+
+-- | Binding to @rocksdb_sstfilewriter_open@.
+foreign import ccall safe "rocksdb/c.h rocksdb_sstfilewriter_open"
+  c_rocksdb_sstfilewriter_open :: SstFileWriter -> CString -> ErrPtr -> IO ()
+
+-- | Binding to @rocksdb_sstfilewriter_put@. Unsafe: it is called for every
+-- key of a file, copies the pair into the block being built, and writes to
+-- the file once in a few hundred calls.
+foreign import ccall unsafe "rocksdb/c.h rocksdb_sstfilewriter_put"
+  c_rocksdb_sstfilewriter_put ::
+    SstFileWriter ->
+    Key ->
+    CSize ->
+    Val ->
+    CSize ->
+    ErrPtr ->
+    IO ()
+
+-- | Binding to @rocksdb_sstfilewriter_finish@.
+foreign import ccall safe "rocksdb/c.h rocksdb_sstfilewriter_finish"
+  c_rocksdb_sstfilewriter_finish :: SstFileWriter -> ErrPtr -> IO ()
+
+-- | Binding to @rocksdb_sstfilewriter_destroy@.
+foreign import ccall safe "rocksdb/c.h rocksdb_sstfilewriter_destroy"
+  c_rocksdb_sstfilewriter_destroy :: SstFileWriter -> IO ()
+
+-- | Binding to @rocksdb_ingestexternalfileoptions_create@.
+foreign import ccall safe "rocksdb/c.h rocksdb_ingestexternalfileoptions_create"
+  c_rocksdb_ingestexternalfileoptions_create :: IO IngestOptions
+
+-- | Binding to @rocksdb_ingestexternalfileoptions_set_move_files@.
+foreign import ccall safe "rocksdb/c.h rocksdb_ingestexternalfileoptions_set_move_files"
+  c_rocksdb_ingestexternalfileoptions_set_move_files :: IngestOptions -> CUChar -> IO ()
+
+-- | Binding to @rocksdb_ingestexternalfileoptions_destroy@.
+foreign import ccall safe "rocksdb/c.h rocksdb_ingestexternalfileoptions_destroy"
+  c_rocksdb_ingestexternalfileoptions_destroy :: IngestOptions -> IO ()
+
+-- | Binding to @rocksdb_ingest_external_file@.
+foreign import ccall safe "rocksdb/c.h rocksdb_ingest_external_file"
+  c_rocksdb_ingest_external_file ::
+    RocksDB ->
+    Ptr CString ->
+    CSize ->
+    IngestOptions ->
+    ErrPtr ->
+    IO ()
+
+-- | Binding to @rocksdb_ingest_external_file_cf@.
+foreign import ccall safe "rocksdb/c.h rocksdb_ingest_external_file_cf"
+  c_rocksdb_ingest_external_file_cf ::
+    RocksDB ->
+    ColumnFamily ->
+    Ptr CString ->
+    CSize ->
+    IngestOptions ->
+    ErrPtr ->
+    IO ()

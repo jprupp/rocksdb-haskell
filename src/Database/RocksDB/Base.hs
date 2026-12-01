@@ -60,6 +60,14 @@ module Database.RocksDB.Base
     packedHeaderSize,
     pokePackedHeader,
 
+    -- * Bulk loading
+    -- $bulk
+    SstWriter,
+    withSstFile,
+    sstPut,
+    ingestFiles,
+    ingestFilesCF,
+
     -- * Administrative Functions
     Property (..),
     getProperty,
@@ -966,3 +974,80 @@ withStrings ss f =
   where
     go acc [] = f (reverse acc)
     go acc (x : xs) = withCString x $ \p -> go (p : acc) xs
+
+-- $bulk
+--
+-- A database that is filled once with millions of keys pays for each of
+-- them several times when they come through 'write': the log, a memtable,
+-- a flush to a file of the first level, and the compactions that carry
+-- the file down. A program that can produce its keys in order skips all
+-- of that: it writes table files itself, each from start to end
+-- ('withSstFile', 'sstPut'), on as many threads as it has files, and hands
+-- them to the database ('ingestFiles'), which puts each at the lowest
+-- level where its range of keys overlaps nothing. Files whose ranges do
+-- not overlap each other, loaded into an empty column family, all land at
+-- the last level, and the load costs one sequential write of the data.
+--
+-- When not to use it: for keys that do not come in order, and for a few
+-- thousand keys, where a batch is simpler and as fast. A file is not
+-- covered by the log: it is in the database once 'ingestFiles' returns, or
+-- not at all.
+
+-- | A table file being written, outside any database.
+newtype SstWriter = SstWriter SstFileWriter
+
+-- | Write a table file at a path, which must not exist, with the function
+-- given: it adds the pairs with 'sstPut', in rising order of the keys as
+-- bytes, and at least one. The file is complete when this returns, and can
+-- be given to 'ingestFiles'. Throws an 'IOError' if the file cannot be
+-- written, or holds no pair.
+--
+-- The file is written with the default options of RocksDB, as a database
+-- opened with 'Database.RocksDB.Internal.Config' of this package compares
+-- keys: by their bytes. It has no Bloom filter: a column family that has
+-- one for its other files reads this file without.
+withSstFile :: FilePath -> (SstWriter -> IO a) -> IO a
+withSstFile path f =
+  bracket c_rocksdb_options_create c_rocksdb_options_destroy $ \opts ->
+    bracket c_rocksdb_envoptions_create c_rocksdb_envoptions_destroy $ \env ->
+      bracket (c_rocksdb_sstfilewriter_create env opts) c_rocksdb_sstfilewriter_destroy $ \writer -> do
+        withCString path $ \name -> throwIfErr "sst_open" (c_rocksdb_sstfilewriter_open writer name)
+        result <- f (SstWriter writer)
+        throwIfErr "sst_finish" (c_rocksdb_sstfilewriter_finish writer)
+        return result
+
+-- | Add a pair to a table file. The key must be greater than the one
+-- before, as bytes: RocksDB refuses any other, with an 'IOError'.
+sstPut :: SstWriter -> ByteString -> ByteString -> IO ()
+sstPut (SstWriter writer) key value =
+  BU.unsafeUseAsCStringLen key $ \(key_ptr, klen) ->
+    BU.unsafeUseAsCStringLen value $ \(val_ptr, vlen) ->
+      throwIfErr "sst_put" $
+        c_rocksdb_sstfilewriter_put writer key_ptr (intToCSize klen) val_ptr (intToCSize vlen)
+
+-- | Take table files written with 'withSstFile' into the default column
+-- family: see 'ingestFilesCF'.
+ingestFiles :: DB -> Bool -> [FilePath] -> IO ()
+ingestFiles db = ingestCommon db Nothing
+
+-- | Take table files written with 'withSstFile' into a column family, all
+-- or none. With 'True' the files are moved into the database (a hard
+-- link, so they must be on its file system) and are the database's from
+-- then on; with 'False' they are copied, and stay the caller's. A key of
+-- a file replaces the same key in the database. Files whose ranges of
+-- keys overlap each other are taken too, at different levels, which costs
+-- the compactions that files apart do not. Throws an 'IOError' if a file
+-- is no table file.
+ingestFilesCF :: DB -> ColumnFamily -> Bool -> [FilePath] -> IO ()
+ingestFilesCF db cf = ingestCommon db (Just cf)
+
+ingestCommon :: DB -> Maybe ColumnFamily -> Bool -> [FilePath] -> IO ()
+ingestCommon _ _ _ [] = return ()
+ingestCommon DB {rocksDB = db_ptr} mcf move paths =
+  bracket c_rocksdb_ingestexternalfileoptions_create c_rocksdb_ingestexternalfileoptions_destroy $ \opts -> do
+    c_rocksdb_ingestexternalfileoptions_set_move_files opts (boolToNum move)
+    withMany withCString paths $ \names ->
+      withArrayLen names $ \count list ->
+        throwIfErr "ingest" $ case mcf of
+          Nothing -> c_rocksdb_ingest_external_file db_ptr list (intToCSize count) opts
+          Just cf -> c_rocksdb_ingest_external_file_cf db_ptr cf list (intToCSize count) opts
