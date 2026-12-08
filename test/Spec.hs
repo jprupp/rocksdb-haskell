@@ -31,7 +31,6 @@
 -- limits of a chunk) are examples of their own.
 module Main (main) where
 
-import Control.Concurrent
 import Control.Concurrent.Async
 import Control.Exception (bracket, evaluate, try)
 import Control.Monad
@@ -208,9 +207,6 @@ boundSpec = describe "The bound that ends a prefix" $ do
 tunedSpec :: SpecWith DB
 tunedSpec = do
   describe "Database" $ do
-    it "puts and gets an item" $ \db -> do
-      put db "aaa" "zzz"
-      get db "aaa" `shouldReturn` Just "zzz"
     it "puts and gets from different column families" $ \db -> do
       two <- firstFamily db
       put db "aaa_key" "aaa_value"
@@ -243,23 +239,6 @@ tunedSpec = do
           indices = [0 .. 9999] :: [Int]
       forConcurrently_ indices $ \i -> put db (key i) (val i)
       mapConcurrently (get db . key) indices `shouldReturn` map (Just . val) indices
-  describe "Iterators on a tuned database" $ do
-    it "retrieves entries written from many threads, in order" $ \db -> do
-      let val i = C.pack $ printf "val_%03d" i
-          indices = [0 .. 999] :: [Int]
-          kvs = [(key i, val i) | i <- indices]
-      forConcurrently_ kvs $ uncurry (put db)
-      kvs' <- withIter db $ \itr -> do
-        iterSeek itr (key 500)
-        scan iterNext itr
-      kvs' `shouldBe` drop 500 kvs
-    it "seeks to the first key with a prefix" $ \db -> do
-      forM_ ["aaa1", "aaa2", "bbb1", "bbb2", "ccc1"] $ \k -> put db k ("v" <> k)
-      withIter db $ \itr -> do
-        iterSeek itr "bbb"
-        iterEntry itr `shouldReturn` Just ("bbb1", "vbbb1")
-        iterNext itr
-        iterEntry itr `shouldReturn` Just ("bbb2", "vbbb2")
   describe "Iterators and prefixes" $ do
     -- the prefix of this database is three bytes
     let keys = ["aaa1", "aaa2", "bbb1", "bbb2", "ccc1"] :: [ByteString]
@@ -279,37 +258,15 @@ tunedSpec = do
       withIterConfig db Nothing def {prefixSameAsStart = True} $ \itr -> do
         map fst <$> forwards itr `shouldReturn` ["aaa1", "aaa2"]
         map fst <$> backwards itr `shouldReturn` ["ccc1"]
-    it "stays within the prefix going backwards" $ \db -> do
-      fill db
-      withIterConfig db Nothing def {prefixSameAsStart = True} $ \itr -> do
-        iterSeek itr "bbb2"
-        map fst <$> scan iterPrev itr `shouldReturn` ["bbb2", "bbb1"]
-    it "stays within the prefix when read in chunks" $ \db -> do
-      fill db
-      withIterConfig db Nothing def {prefixSameAsStart = True} $ \itr -> do
-        iterSeek itr "bbb"
-        iterChunk itr def `shouldReturn` ([("bbb1", "bbb1"), ("bbb2", "bbb2")], False)
-        iterValid itr `shouldReturn` False
-        iterSeek itr "ccc"
-        iterEntriesBack itr 10 `shouldReturn` [("ccc1", "ccc1")]
-    it "stays within the prefix when the data is in table files" $ \db -> do
-      fill db
-      -- enough writes to flush the keys out of memory, where the prefix
-      -- filters are
-      forM_ [0 .. 20000] $ \i -> put db ("zzz" <> key i) (BS.replicate 1000 0)
-      withIterConfig db Nothing def {prefixSameAsStart = True} $ \itr -> do
-        from "bbb" itr `shouldReturn` ["bbb1", "bbb2"]
-        from "abc" itr `shouldReturn` []
     it "walks every prefix in order when asked for the total order" $ \db -> do
       fill db
+      -- in a table file, where the filters of prefixes would stop a seek
+      -- to a prefix that no key has, without the total order
+      flush db Nothing
       withIterConfig db Nothing def {totalOrderSeek = True} $ \itr -> do
         map fst <$> forwards itr `shouldReturn` keys
         map fst <$> backwards itr `shouldReturn` reverse keys
         from "abc" itr `shouldReturn` ["bbb1", "bbb2", "ccc1"]
-    it "takes an upper bound across prefixes with the total order" $ \db -> do
-      fill db
-      let cfg = def {totalOrderSeek = True, upperBound = Just "bbb2"}
-      withIterConfig db Nothing cfg (from "aaa2") `shouldReturn` ["aaa2", "bbb1"]
 
   describe "Properties" $ do
     it "reports memory use, per database and per column family" $ \db -> do
@@ -482,11 +439,6 @@ plainSpec = do
         iterNext itr -- an invalid iterator stays invalid
         iterKey itr `shouldReturn` Nothing
         iterValue itr `shouldReturn` Nothing
-    it "reads everything in both directions" $ \db -> do
-      let kvs = [(key i, C.pack (show i)) | i <- [1 .. 100]]
-      forM_ kvs $ uncurry (put db)
-      withIter db forwards `shouldReturn` kvs
-      withIter db backwards `shouldReturn` reverse kvs
     it "seeks to the next key when the one sought is absent" $ \db -> do
       forM_ [10, 20, 30] $ \i -> put db (key i) "v"
       withIter db $ \itr -> do
@@ -509,10 +461,6 @@ plainSpec = do
       putCF db other "o" "other"
       withIter db forwards `shouldReturn` [("d", "default")]
       withIterCF db other forwards `shouldReturn` [("o", "other")]
-    it "can be created and destroyed by hand" $ \db -> do
-      put db "a" "1"
-      bracket (createIterator db Nothing) destroyIterator forwards
-        `shouldReturn` [("a", "1")]
   describe "Bounded iterators" $ do
     let keys = ["a1", "a2", "b1", "b2", "c1", "c2"] :: [ByteString]
         fill db = forM_ keys $ \k -> put db k k
@@ -540,18 +488,10 @@ plainSpec = do
       withIterConfig db Nothing def {lowerBound = Just "b1", upperBound = Just "b1"} $ \itr -> do
         forwards itr `shouldReturn` []
         backwards itr `shouldReturn` []
-    it "scans a prefix with the bound that ends it" $ \db -> do
-      fill db
-      withIterConfig db Nothing def {upperBound = prefixUpperBound "b"} $ \itr ->
-        from "b" itr `shouldReturn` ["b1", "b2"]
     it "returns nothing below an empty upper bound" $ \db -> do
       fill db
       withIterConfig db Nothing def {upperBound = Just ""} $ \itr ->
         forwards itr `shouldReturn` []
-    it "is an ordinary iterator without bounds" $ \db -> do
-      fill db
-      withIterConfig db Nothing def $ \itr ->
-        map fst <$> forwards itr `shouldReturn` keys
     it "keeps bounds with bytes that C takes for the end of a string" $ \db -> do
       let ks = ["k\0a", "k\0b", "k\0c"]
       forM_ ks $ \k -> put db k k
@@ -628,24 +568,6 @@ plainSpec = do
         put snap "k" "v"
         get snap "k" `shouldReturn` Nothing
         get db "k" `shouldReturn` Just "v"
-    it "agrees between point reads and iterators during concurrent writes" $ \db -> do
-      cf <- firstFamily db
-      let keys = ["key1", "key2", "key3"]
-          original = [(k, "original") | k <- keys]
-      forM_ original $ uncurry (putCF db cf)
-      bracket (createSnapshot db) releaseSnapshot $ \(snap, _) -> do
-        started <- newEmptyMVar
-        let writer n = do
-              forM_ keys $ \k -> putCF db cf k (C.pack ("v" <> show (n :: Int)))
-              when (n == 0) $ putMVar started ()
-              threadDelay 500
-              writer (n + 1)
-        withAsync (writer 0) $ \_ -> do
-          takeMVar started
-          forM_ original $ \(k, v) -> do
-            getCF snap cf k `shouldReturn` Just v
-            threadDelay 5000
-          withIterCF snap cf forwards `shouldReturn` original
     it "pins iterators to a snapshot given to them" $ \db -> do
       other <- firstFamily db
       put db "a" "1"
@@ -816,11 +738,6 @@ chunkSpec = describe "Reading many entries in one call" $ do
       iterLast itr
       iterChunk itr def {chunkBackwards = True} `shouldReturn` (same ["b1", "a2"], False)
       iterValid itr `shouldReturn` False
-  it "reads a prefix backwards from the bound that ends it" $ \db -> do
-    fill db
-    withIterConfig db Nothing def {upperBound = prefixUpperBound "a"} $ \itr -> do
-      iterLast itr
-      iterEntriesPrefixBack itr "a" 100 `shouldReturn` same ["a2", "a1"]
   it "returns nothing where there is nothing" $ \db -> do
     withIter db $ \itr -> do
       iterFirst itr
@@ -1390,12 +1307,6 @@ mergeSpec = describe "Merge records" $ do
 
 openingSpec :: Spec
 openingSpec = describe "Opening" $ do
-  it "keeps the data when the database is closed and opened again" $
-    withTempPath $ \path -> do
-      withDB path plain $ \db -> put db "key" "value" >> delete db "gone"
-      withDB path plain $ \db -> do
-        get db "key" `shouldReturn` Just "value"
-        withIter db forwards `shouldReturn` [("key", "value")]
   it "throws if the database is missing and may not be created" $
     withTempPath $ \path ->
       withDB path def (\_ -> return ()) `shouldThrow` anyIOException

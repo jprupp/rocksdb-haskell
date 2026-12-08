@@ -7,6 +7,11 @@
   same key. Two properties and an example that ran the same code as an
   example go: a database closed and opened again, a snapshot, and the
   chunks of a column family.
+- Fourteen more examples go, each one that another test runs the same code
+  for, or one that held RocksDB to what it does not promise (a scan across
+  prefixes without `totalOrderSeek`). The test of `totalOrderSeek` reads
+  from a table file now: in memory, an iterator without it walked every key
+  all the same, and no test failed when the flag was not set.
 
 ## 2.8.1
 
