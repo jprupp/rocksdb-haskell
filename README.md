@@ -935,11 +935,17 @@ so they need RocksDB installed and nothing else. There are two kinds:
   filter blocks, because a wrong binding can do nothing without failing.
 - **Properties** apply random writes to the database and to a `Map`, and
   require that every way of reading the database agrees with the map: point
-  reads, `multiGet`, iteration in both directions, seeks, snapshots and
-  column families. Chunks are held to what single steps read, with random
-  limits, prefixes and bounds. The keys are short and drawn from the bytes a binding is
-  most likely to mishandle, zero and 255, so that operations often meet on
-  the same key.
+  reads, `multiGet`, iteration in both directions, seeks, batches, merge
+  records and column families. Chunks are held to what single steps read,
+  with random limits, prefixes and bounds. The keys are short and drawn from
+  the bytes a binding is most likely to mishandle, zero and 255, so that
+  operations often meet on the same key.
+
+A property runs 10 cases, not the 100 of QuickCheck, since each case opens
+a database: the edges that more cases would meet by chance, such as an
+empty key, a limit of bytes met exactly or a delete of an absent key, are
+examples of their own. `stack test --test-arguments=--qc-max-success=500`
+runs a longer search.
 
 `destroy` and `repair` have no tests: they take the `Options` of the C API,
 which this package gives no way to create.

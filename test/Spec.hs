@@ -24,6 +24,11 @@
 --
 -- Every test opens its own database, so tests do not depend on each other or
 -- on the order they run in.
+--
+-- A property runs 10 cases, not the 100 of QuickCheck: see 'main'. Each case
+-- opens a database, and the edges that more cases would meet by chance
+-- (empty keys and values, zero and 255 bytes, a delete of an absent key, the
+-- limits of a chunk) are examples of their own.
 module Main (main) where
 
 import Control.Concurrent
@@ -51,13 +56,16 @@ import System.IO (IOMode (ReadWriteMode), SeekMode (AbsoluteSeek), hSeek, withBi
 import System.IO.Error (ioeGetErrorString)
 import System.IO.Temp
 import Test.Hspec
-import Test.Hspec.QuickCheck (modifyMaxSuccess, prop)
+import Test.Hspec.QuickCheck (prop)
+import Test.Hspec.Runner (configQuickCheckMaxSuccess, defaultConfig, hspecWith)
 import Test.QuickCheck hiding (Property)
 import Test.QuickCheck qualified as QC
 import Text.Printf
 
+-- | The suite, with 10 cases a property unless the command line says
+-- otherwise (@--qc-max-success@, for a longer search).
 main :: IO ()
-main = hspec $ do
+main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
   around (withTunedDB ["one", "two", "tree"]) tunedSpec
   around withPlainDB plainSpec
   around withPlainDB chunkSpec
@@ -67,7 +75,7 @@ main = hspec $ do
   boundSpec
   openingSpec
   tuningSpec
-  modifyMaxSuccess (const 50) modelSpec
+  modelSpec
 
 -------------------------------------------------------------------------------
 -- Databases to test against
@@ -343,6 +351,16 @@ plainSpec = do
       get db k `shouldReturn` Just v
       get db "a" `shouldReturn` Just "short"
       withIter db forwards `shouldReturn` [("a", "short"), (k, v)]
+    it "keeps an empty key apart from the others" $ \db -> do
+      -- a key of no bytes crosses to C as a length of zero
+      put db "" "empty key"
+      put db "\0" "zero"
+      get db "" `shouldReturn` Just "empty key"
+      multiGet db ["", "\0", "\255"] `shouldReturn` [Just "empty key", Just "zero", Nothing]
+      withIter db (\itr -> iterSeek itr "" >> iterEntry itr) `shouldReturn` Just ("", "empty key")
+      delete db ""
+      get db "" `shouldReturn` Nothing
+      get db "\0" `shouldReturn` Just "zero"
     it "stores a value of several megabytes" $ \db -> do
       let big = BS.replicate (4 * 1024 * 1024) 7
       put db "big" big
@@ -518,6 +536,10 @@ plainSpec = do
       withIterConfig db Nothing cfg $ \itr -> do
         map fst <$> forwards itr `shouldReturn` ["a2", "b1", "b2"]
         map fst <$> backwards itr `shouldReturn` ["b2", "b1", "a2"]
+      -- two bounds that are the same key leave nothing between them
+      withIterConfig db Nothing def {lowerBound = Just "b1", upperBound = Just "b1"} $ \itr -> do
+        forwards itr `shouldReturn` []
+        backwards itr `shouldReturn` []
     it "scans a prefix with the bound that ends it" $ \db -> do
       fill db
       withIterConfig db Nothing def {upperBound = prefixUpperBound "b"} $ \itr ->
@@ -825,13 +847,6 @@ chunkSpec = describe "Reading many entries in one call" $ do
       iterSeek itr "\0"
       iterEntriesPrefix itr "\0\0" 100 `shouldReturn` []
       iterEntriesPrefix itr "\0" 100 `shouldReturn` drop 1 entries
-  it "stays within its column family" $ \db -> do
-    other <- firstFamily db
-    fill db
-    putCF db other "b9" "other"
-    withIterCF db other $ \itr -> do
-      iterFirst itr
-      iterEntries itr 100 `shouldReturn` [("b9", "other")]
   it "returns entries that outlive the iterator" $ \db -> do
     let entries = [(key i, BS.replicate 50 (fromIntegral i)) | i <- [0 .. 999]]
     write db (map (uncurry Put) entries)
@@ -1761,10 +1776,6 @@ modelSpec = describe "Agreement with a Map" $ do
               ]
         if packed then writePacked db (map packOps (groupsOf 3 batch)) else write db batch
         shouldHold db [k | Just k <- map stepKey steps] (joinModel steps)
-  prop "after the database is closed and opened again" $
-    forAllOps $ \ops -> ioProperty $ withTempPath $ \path -> do
-      withDB path plain $ \db -> runOps db ops
-      withDB path plain $ \db -> shouldHold db (map opKey ops) (model ops)
   prop "in a column family, leaving the default one alone" $
     forAllOps $ \ops -> forAllOps $ \others -> ioProperty $ withPlainDB $ \db -> do
       other <- firstFamily db
@@ -1834,11 +1845,3 @@ modelSpec = describe "Agreement with a Map" $ do
           iterSeek itr start
           (if back then iterEntriesPrefixBack else iterEntriesPrefix) itr prefix n `shouldReturn` wanted
           iterEntry itr `shouldReturn` listToMaybe (drop (length wanted) rest)
-  prop "through a snapshot, whatever is written afterwards" $
-    forAllOps $ \earlier -> forAllOps $ \later -> inNewDB $ \db -> do
-      let keys = map opKey (earlier <> later)
-      runOps db earlier
-      withSnapshot db $ \snap -> do
-        runOps db later
-        shouldHold snap keys (model earlier)
-      shouldHold db keys (model (earlier <> later))

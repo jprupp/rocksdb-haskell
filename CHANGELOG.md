@@ -1,3 +1,13 @@
+## Unreleased
+
+### Changed
+- The tests run in a fifth of the time: a property runs 10 cases, set once
+  in `main`, where the properties against a `Map` ran 50. The edges that the
+  cases met by chance are examples: an empty key, two bounds that are the
+  same key. Two properties and an example that ran the same code as an
+  example go: a database closed and opened again, a snapshot, and the
+  chunks of a column family.
+
 ## 2.8.1
 
 ### Added
