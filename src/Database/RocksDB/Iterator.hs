@@ -452,7 +452,7 @@ createIteratorWithOpts DB {rocksDB = rocks_db} ro mcf =
 destroyIterator :: Iterator -> IO ()
 destroyIterator = c_rocksdb_iter_destroy
 
--- | An iterator is either positioned at a key/value pair, or not valid. This
+-- | An iterator is either positioned at a key\/value pair, or not valid. This
 -- function returns /true/ iff the iterator is valid.
 iterValid :: Iterator -> IO Bool
 iterValid iter_ptr = do

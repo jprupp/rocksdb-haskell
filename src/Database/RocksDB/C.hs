@@ -11,7 +11,7 @@
 -- Stability   : experimental
 -- Portability : non-portable
 --
--- Raw FFI bindings to the RocksDB C API declared in @rocksdb/c.h@. This module
+-- Raw FFI bindings to the RocksDB C API declared in @rocksdb\/c.h@. This module
 -- is internal; use "Database.RocksDB" instead.
 --
 -- Each @c_rocksdb_*@ function is a direct binding to the C function of the same
@@ -52,6 +52,13 @@ module Database.RocksDB.C
     SliceTransform,
     Snapshot,
     Iterator,
+    LColumnFamily,
+    LOptions,
+    LRocksDB,
+    LWriteOpts,
+    LIterator,
+    LReadOpts,
+    LSnapshot,
     WriteBatch,
     FilterPolicy,
     Cache,

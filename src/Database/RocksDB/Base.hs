@@ -28,6 +28,19 @@ module Database.RocksDB.Base
     Snapshot,
     ReadOpts,
 
+    -- * C handles
+    -- $handles
+    RocksDB,
+    Options,
+    WriteOpts,
+    LColumnFamily,
+    LOptions,
+    LRocksDB,
+    LWriteOpts,
+    LIterator,
+    LReadOpts,
+    LSnapshot,
+
     -- * Options
     Config (..),
     MergeOperator (..),
@@ -453,7 +466,7 @@ compactRange DB {rocksDB = db_ptr} mcf from to =
     bound Nothing f = f (nullPtr, 0)
     bound (Just k) f = BU.unsafeUseAsCStringLen k $ \(p, n) -> f (p, intToCSize n)
 
--- | Write a key/value pair to the default column family, replacing any
+-- | Write a key\/value pair to the default column family, replacing any
 -- previous value. Throws an 'IOError' on failure.
 put :: DB -> ByteString -> ByteString -> IO ()
 put db = putCommon db Nothing
@@ -462,7 +475,7 @@ put db = putCommon db Nothing
 putCF :: DB -> ColumnFamily -> ByteString -> ByteString -> IO ()
 putCF db cf = putCommon db (Just cf)
 
--- | Write a key/value pair to the default column family, or to a column family
+-- | Write a key\/value pair to the default column family, or to a column family
 -- if one is given.
 putCommon :: DB -> Maybe ColumnFamily -> ByteString -> ByteString -> IO ()
 putCommon DB {rocksDB = db_ptr, writeOpts = write_opts} mcf key value =
@@ -605,7 +618,7 @@ delete db = deleteCommon db Nothing
 deleteCF :: DB -> ColumnFamily -> ByteString -> IO ()
 deleteCF db cf = deleteCommon db (Just cf)
 
--- | Delete a key/value pair from the default column family, or from a column
+-- | Delete a key\/value pair from the default column family, or from a column
 -- family if one is given.
 deleteCommon :: DB -> Maybe ColumnFamily -> ByteString -> IO ()
 deleteCommon DB {rocksDB = db_ptr, writeOpts = write_opts} mcf key =
@@ -760,6 +773,13 @@ write DB {rocksDB = db_ptr, writeOpts = write_opts} batch =
     touch (MergeCF _ (PS p _ _) (PS p' _ _)) = do
       touchForeignPtr p
       touchForeignPtr p'
+
+-- $handles
+--
+-- The handles of RocksDB's C API: a t'DB', a 'Snapshot' and the other types here
+-- are pointers to the C objects named @L...@. They are listed so that the types
+-- of this module can be followed to their definitions; a program has no use
+-- for their contents.
 
 -- $packed
 --

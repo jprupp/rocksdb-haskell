@@ -193,11 +193,11 @@ data Config = Config
 -- For a batch of thousands of such changes, those reads are most of the
 -- work, and each may wait for the disk.
 --
--- A /merge record/ is a third kind of write, next to a put and a delete
+-- A merge record is a third kind of write, next to a put and a delete
 -- ('Database.RocksDB.Merge', 'Database.RocksDB.merge'). It says how the
 -- value changes and not what it becomes: \"add 5\", \"add this entry\".
 -- RocksDB stores the record as it is, without reading anything. The work
--- is done later by the /merge operator/ of the column family: a function
+-- is done later by the merge operator of the column family: a function
 -- that takes the value that the key had and the records written since,
 -- oldest first, and gives the value that the key now has. RocksDB calls
 -- it when the key is read, and when a compaction brings the records and
@@ -417,7 +417,7 @@ createReadOpts maybe_snap_ptr = do
   forM_ maybe_snap_ptr $ c_rocksdb_readoptions_set_snapshot read_opts_ptr
   return read_opts_ptr
 
--- | Destroy read options created with 'createReadOpts'.
+-- | Destroy read options, such as those 'Database.RocksDB.createIteratorSnap' returns.
 destroyReadOpts :: ReadOpts -> IO ()
 destroyReadOpts = c_rocksdb_readoptions_destroy
 
