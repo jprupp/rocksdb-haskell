@@ -1,6 +1,16 @@
 ## Unreleased
 
+### Added
+
+- `flake.nix`, for the tests and the documentation with Nix: the outputs
+  `dev-tests`, `release-tests` and `docs` that `haskell-dev --nix` builds.
+  It replaces the flake of haskell.nix; `nix develop` still gives a shell.
+
 ### Changed
+- The documentation check passes: `Database.RocksDB` now exports the types
+  of the C handles (`RocksDB`, `Options`, `WriteOpts` and the `L...` types
+  they point to), so the pages link them, and the comments no longer link
+  names that the page does not have.
 - The tests run in a fifth of the time: a property runs 10 cases, set once
   in `main`, where the properties against a `Map` ran 50. The edges that the
   cases met by chance are examples: an empty key, two bounds that are the

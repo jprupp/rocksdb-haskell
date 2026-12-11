@@ -913,13 +913,20 @@ To run one of the two: `stack bench rocksdb-haskell-jprupp:bench:batch`.
 ### Nix
 
 ```sh
-nix develop
-cabal build all
-cabal test all
+haskell-dev test --nix             # build the tests with nix build, run them
+haskell-dev docs --nix             # build the API documentation and check it
+nix develop                        # GHC, the dependencies, cabal and tools
 ```
 
-The shell includes GHC 9.8.4, cabal, haskell-language-server, fourmolu, hlint
-and hoogle.
+`haskell-dev` is in [jprupp/tools](https://github.com/jprupp/tools). It
+builds the outputs `dev-tests` (`release-tests` with `--release`) and `docs`
+of `flake.nix`, then runs the tests from the checkout. The flake takes GHC
+and RocksDB from the nixpkgs of haskoin-store's flake. Nix builds only the
+files that git knows: `git add -N` a new module first. The shell of
+`nix develop` holds cabal-install, haskell-language-server, hlint and
+ormolu. The project's binary cache, which `flake.nix` names, serves only a
+machine that trusts it (haskoin-store's `docs/nix.md`, "The binary cache
+for development").
 
 `package.yaml` is the source of the package description. Change it rather than
 `rocksdb-haskell-jprupp.cabal`, which [hpack](https://github.com/sol/hpack)

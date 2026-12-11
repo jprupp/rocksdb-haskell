@@ -18,3 +18,5 @@ cabal.config
 librocksdb.so
 *.liquid
 hie.yaml
+.haskell-dev/
+.stack-work-docs/
