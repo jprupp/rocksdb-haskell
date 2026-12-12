@@ -887,6 +887,27 @@ that makes a merge operator of two functions.
   binding with the wrong type builds and runs, with garbage in place of the
   argument; the two fixed in 2.6.2 went unnoticed for years.
 
+## Building and testing
+
+Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a release.
+
+**With Nix.**
+
+```sh
+nix build             # rocksdb-haskell-jprupp: builds the library and runs its tests
+nix flake check       # the same, as the flake's check
+nix build .#docs      # the Haddock pages
+```
+
+`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default `doCheck`): a failing test fails the build. To use the package from another flake, add `inputs.rocksdb-haskell.url = "github:jprupp/rocksdb-haskell";` and take `rocksdb-haskell.packages.${system}.default`. `flake.nix` names the project's binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user it trusts, or with `--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new file before a build.
+`nix develop` opens a shell with GHC, the dependencies, cabal-install, haskell-language-server, hlint and ormolu.
+
+**With Stack.** `stack build` and `stack test`, on the snapshot of `stack.yaml`.
+
+**With Cabal.** `cabal build` and `cabal test`: the `.cabal` file is in the repository (generated from `package.yaml` by hpack).
+
+**The project's own checks** run on Nix, because `haskell-dev.toml` says `builder = "nix"`: `haskell-dev test` and `haskell-dev docs` of [haskell-dev](https://github.com/jprupp/tools) build with Nix, run the tests and check the comments. `--stack` or `--cabal` on the command line runs them with Stack or Cabal instead.
+
 ## Development
 
 ### Stack
@@ -909,24 +930,6 @@ chunks, from one thread and from sixteen on four capabilities.
 and with `writePacked`, alone and next to threads that compute. To see what
 a machine with four cores does, confine them: `taskset -c 0-3 stack bench`.
 To run one of the two: `stack bench rocksdb-haskell-jprupp:bench:batch`.
-
-### Nix
-
-```sh
-haskell-dev test --nix             # build the tests with nix build, run them
-haskell-dev docs --nix             # build the API documentation and check it
-nix develop                        # GHC, the dependencies, cabal and tools
-```
-
-`haskell-dev` is in [jprupp/tools](https://github.com/jprupp/tools). It
-builds the outputs `dev-tests` (`release-tests` with `--release`) and `docs`
-of `flake.nix`, then runs the tests from the checkout. The flake takes GHC
-and RocksDB from the nixpkgs of haskoin-store's flake. Nix builds only the
-files that git knows: `git add -N` a new module first. The shell of
-`nix develop` holds cabal-install, haskell-language-server, hlint and
-ormolu. The project's binary cache, which `flake.nix` names, serves only a
-machine that trusts it (haskoin-store's `docs/nix.md`, "The binary cache
-for development").
 
 `package.yaml` is the source of the package description. Change it rather than
 `rocksdb-haskell-jprupp.cabal`, which [hpack](https://github.com/sol/hpack)
