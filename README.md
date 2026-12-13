@@ -560,7 +560,8 @@ exports the types (`DB`, `Config`, `BatchOp`, `ColumnFamily`, `Snapshot`,
 | Bulk loading        | `withSstFile`, `sstPut`, `ingestFiles`, `ingestFilesCF`                          |
 | Snapshots           | `withSnapshot`, `createSnapshot`, `releaseSnapshot`                              |
 | Iterators           | `withIter`, `withIterCF`, `withIterConfig`, `createIteratorConfig`, `prefixUpperBound` |
-| Moving and reading  | `iterSeek`, `iterFirst`, `iterLast`, `iterNext`, `iterPrev`, `iterKey`, `iterValue`, `iterEntry`, `iterValid`, `iterGetError` |
+| Moving              | `iterSeek`, `iterFirst`, `iterLast`, `iterNext`, `iterPrev`                      |
+| Reading             | `iterKey`, `iterValue`, `iterEntry`, `iterValid`, `iterGetError`                 |
 | Chunks              | `iterChunk`, `iterEntries`, `iterEntriesBack`, `iterEntriesPrefix`, `iterEntriesPrefixBack` |
 | Administration      | `getProperty`, `getPropertyCF`, `approximateSize`, `compactRange`, `flush`       |
 
