@@ -405,8 +405,6 @@ repair path opts_ptr =
 
 -- | A key range given as @(start, limit)@. The start key is included and the
 -- limit key is excluded.
---
--- TODO: support [Range], like C API does
 type Range = (ByteString, ByteString)
 
 -- | Approximate number of bytes of file system space used by the keys in a
@@ -1023,7 +1021,7 @@ newtype SstWriter = SstWriter SstFileWriter
 -- written, or holds no pair.
 --
 -- The file is written with the default options of RocksDB, as a database
--- opened with 'Database.RocksDB.Internal.Config' of this package compares
+-- opened with a t'Config' of this package compares
 -- keys: by their bytes. It has no Bloom filter: a column family that has
 -- one for its other files reads this file without.
 withSstFile :: FilePath -> (SstWriter -> IO a) -> IO a
