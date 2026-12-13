@@ -19,9 +19,7 @@ module Database.RocksDB.Internal
     DB (..),
 
     -- * Smart constructors & extractors
-    withOptions,
     withOptionsCache,
-    withOptionsCF,
     withOptionsCFCache,
     withBlockCache,
     withReadOpts,
@@ -35,7 +33,6 @@ module Database.RocksDB.Internal
     cSizeToInt,
     intToCSize,
     intToCInt,
-    cIntToInt,
     boolToNum,
   )
 where
@@ -305,11 +302,6 @@ instance Default Config where
 twoLevelIndexSearch :: CInt
 twoLevelIndexSearch = 2
 
--- | Create RocksDB options from a t'Config' and pass them to a function. The
--- options are destroyed when it returns.
-withOptions :: Config -> (Options -> IO a) -> IO a
-withOptions = withOptionsCache Nothing
-
 -- | Options of a database or column family that use this block cache, if
 -- any. The options are destroyed when the function returns.
 withOptionsCache :: Maybe Cache -> Config -> (Options -> IO a) -> IO a
@@ -374,11 +366,6 @@ withOptionsCache cache Config {..} f = with_opts $ \opts -> do
       bracket
         c_rocksdb_options_create
         c_rocksdb_options_destroy
-
--- | Create options for several column families at once, in the same order as
--- the configurations.
-withOptionsCF :: [Config] -> ([Options] -> IO a) -> IO a
-withOptionsCF = withOptionsCFCache Nothing
 
 -- | Options of column families that use this block cache, if any.
 withOptionsCFCache :: Maybe Cache -> [Config] -> ([Options] -> IO a) -> IO a
@@ -471,11 +458,6 @@ intToCSize = fromIntegral
 intToCInt :: Int -> CInt
 intToCInt = fromIntegral
 {-# INLINE intToCInt #-}
-
--- | Convert a t'CInt' to an 'Int'.
-cIntToInt :: CInt -> Int
-cIntToInt = fromIntegral
-{-# INLINE cIntToInt #-}
 
 -- | Convert a 'Bool' to @1@ or @0@.
 boolToNum :: (Num b) => Bool -> b

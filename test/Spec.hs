@@ -791,11 +791,11 @@ chunkErrorSpec = describe "Reading many entries from a damaged file" $ do
       withDB path plain $ \db -> do
         forM_ [0 .. 999] $ \i -> put db (key i) (BS.replicate 100 (fromIntegral i))
         compactRange db Nothing Nothing Nothing
-      tables <- filter (".sst" `isSuffixOf`) <$> listDirectory path
-      tables `shouldNotBe` []
+      tableFiles <- filter (".sst" `isSuffixOf`) <$> listDirectory path
+      tableFiles `shouldNotBe` []
       -- garbage over the start of each file, where the first block of
       -- entries is: its checksum no longer matches
-      forM_ tables $ \table ->
+      forM_ tableFiles $ \table ->
         withBinaryFile (path </> table) ReadWriteMode $ \h -> do
           hSeek h AbsoluteSeek 100
           BS.hPut h (BS.replicate 100 0xa5)

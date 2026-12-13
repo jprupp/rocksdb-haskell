@@ -966,7 +966,7 @@ which this package gives no way to create.
 
 Pull requests are welcome.
 
-- Format new code with fourmolu, which the Nix shell provides.
+- Format new code with ormolu, which the Nix shell provides.
 - Add tests for the behaviour you change.
 - When you add or change a binding in `Database.RocksDB.C`, read the
   prototype in `rocksdb/c.h` argument by argument: nothing else checks the

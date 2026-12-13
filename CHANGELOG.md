@@ -24,6 +24,10 @@
   from a table file now: in memory, an iterator without it walked every key
   all the same, and no test failed when the flag was not set.
 
+### Removed
+- `withOptions`, `withOptionsCF` and `cIntToInt` of the hidden
+  `Database.RocksDB.Internal`, which nothing called.
+
 ## 2.8.1
 
 ### Added
