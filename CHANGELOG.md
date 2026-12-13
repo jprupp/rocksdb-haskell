@@ -2,47 +2,36 @@
 
 ### Added
 
-- `flake.nix`, for the tests and the documentation with Nix: the package,
-  whose build runs the tests, and a development shell (`nix develop`), in
-  which `haskell-dev --nix` runs Cabal without Hackage.
-  It replaces the flake of haskell.nix; `nix develop` still gives a shell.
+- `flake.nix`: the package, whose build runs the tests, and a development
+  shell (`nix develop`) for Cabal. It replaces the flake of haskell.nix.
 
 ### Changed
 
 - The lower bound of `base` is 4.14 (GHC 8.10), which the sources need.
 - The documentation check passes: `Database.RocksDB` now exports the types
   of the C handles (`RocksDB`, `Options`, `WriteOpts` and the `L...` types
-  they point to), so the pages link them, and the comments no longer link
-  names that the page does not have.
-- The tests run in a fifth of the time: a property runs 10 cases, set once
-  in `main`, where the properties against a `Map` ran 50. The edges that the
-  cases met by chance are examples: an empty key, two bounds that are the
-  same key. Two properties and an example that ran the same code as an
-  example go: a database closed and opened again, a snapshot, and the
-  chunks of a column family.
-- Fourteen more examples go, each one that another test runs the same code
-  for, or one that held RocksDB to what it does not promise (a scan across
-  prefixes without `totalOrderSeek`). The test of `totalOrderSeek` reads
-  from a table file now: in memory, an iterator without it walked every key
-  all the same, and no test failed when the flag was not set.
+  they point to), so the pages link them.
+- The tests run in a fifth of the time: a property runs 10 cases, where the
+  properties against a `Map` ran 50, and the edges that the cases met by
+  chance are examples. Redundant tests are gone, and the test of
+  `totalOrderSeek` reads from a table file, where the flag made no
+  difference in memory.
 
 ### Removed
 
-- `destroy` and `repair` of `Database.RocksDB`, with the bindings
-  `c_rocksdb_destroy_db` and `c_rocksdb_repair_db` of the hidden
-  `Database.RocksDB.C`: they took the `Options` of the C API, which no
-  exported function makes, so nobody could call them.
+- `destroy` and `repair` of `Database.RocksDB`, with their bindings
+  `c_rocksdb_destroy_db` and `c_rocksdb_repair_db`: they took the `Options` of
+  the C API, which no exported function makes, so nobody could call them.
 - The iterator functions that predate `withSnapshot` and `withIterConfig`:
   `withIterSnap`, `withIterSnapCF`, `createIterator`, `createIteratorSnap`,
-  `destroyIterator` and `destroyReadOpts`. Read
-  through the t'DB' that `withSnapshot` gives, with `withIter`; for
-  bounds, or to manage an iterator by hand, use `withIterConfig` and
-  `createIteratorConfig`.
+  `destroyIterator` and `destroyReadOpts`. Read through the t'DB' that
+  `withSnapshot` gives, with `withIter`; for bounds, or to manage an iterator
+  by hand, use `withIterConfig` and `createIteratorConfig`.
 - `withOptions`, `withOptionsCF` and `cIntToInt` of the hidden
-  `Database.RocksDB.Internal`, which nothing called.
-- Four bindings of the hidden `Database.RocksDB.C` that nothing called:
-  `c_rocksdb_drop_column_family`, `c_rocksdb_filterpolicy_destroy`,
-  `c_rocksdb_slicetransform_destroy` and `c_rocksdb_writebatch_clear`.
+  `Database.RocksDB.Internal`, and four bindings of the hidden
+  `Database.RocksDB.C` that nothing called: `c_rocksdb_drop_column_family`,
+  `c_rocksdb_filterpolicy_destroy`, `c_rocksdb_slicetransform_destroy` and
+  `c_rocksdb_writebatch_clear`.
 
 ## 2.8.1
 
