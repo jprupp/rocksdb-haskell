@@ -235,7 +235,7 @@ withIterCommon ::
   Maybe ColumnFamily ->
   (Iterator -> IO a) ->
   IO a
-withIterCommon DB {rocksDB = rocks_db, readOpts = read_opts} msnap mcf f =
+withIterCommon db@DB {readOpts = read_opts} msnap mcf f =
   case msnap of
     Nothing ->
       -- Use DB's readOpts (iterator creates implicit snapshot)
@@ -252,10 +252,7 @@ withIterCommon DB {rocksDB = rocks_db, readOpts = read_opts} msnap mcf f =
         destroy_read_opts = c_rocksdb_readoptions_destroy
   where
     destroy_iterator = c_rocksdb_iter_destroy
-    create_iterator ro =
-      throwErrnoIfNull "create_iterator" $ case mcf of
-        Just cf -> c_rocksdb_create_iterator_cf rocks_db ro cf
-        Nothing -> c_rocksdb_create_iterator rocks_db ro
+    create_iterator ro = createIteratorWithOpts db ro mcf
 
 -- | Where an iterator stops, and what a seek promises. 'def' asks for
 -- nothing, which gives the iterator that 'withIter' creates; override the
@@ -408,10 +405,8 @@ createIteratorConfig db mcf cfg = mask_ $ do
 -- snapshot. It must be released with 'destroyIterator', and must not outlive
 -- the t'DB'.
 createIterator :: DB -> Maybe ColumnFamily -> IO Iterator
-createIterator DB {rocksDB = rocks_db, readOpts = read_opts} mcf =
-  throwErrnoIfNull "create_iterator" $ case mcf of
-    Just cf -> c_rocksdb_create_iterator_cf rocks_db read_opts cf
-    Nothing -> c_rocksdb_create_iterator rocks_db read_opts
+createIterator db@DB {readOpts = read_opts} mcf =
+  createIteratorWithOpts db read_opts mcf
 
 -- | Manually create unmanaged iterator on a specific snapshot.
 --
