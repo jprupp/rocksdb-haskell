@@ -2,8 +2,9 @@
 
 ### Added
 
-- `flake.nix`, for the tests and the documentation with Nix: the outputs
-  `dev-tests`, `release-tests` and `docs` that `haskell-dev --nix` builds.
+- `flake.nix`, for the tests and the documentation with Nix: the package,
+  whose build runs the tests, and a development shell (`nix develop`), in
+  which `haskell-dev --nix` runs Cabal without Hackage.
   It replaces the flake of haskell.nix; `nix develop` still gives a shell.
 
 ### Changed

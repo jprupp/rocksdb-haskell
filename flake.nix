@@ -56,32 +56,47 @@
           };
           hs = pkgs.haskellPackages.extend overlay;
 
-          # The outputs of haskell-dev's Nix mode (nix/haskell-dev.nix).
-          # jailbreak drops the upper bounds of the tests, which may name
-          # the versions of Stack's snapshot, newer than those of nixpkgs.
-          dev = import ./nix/haskell-dev.nix { inherit lib; inherit (pkgs) haskell; } {
-            package = hs.rocksdb-haskell-jprupp;
-            source = testSource;
-            jailbreak = true;
-          };
+          cabalTools = [ ];
+          cabalRepository = pkgs.runCommand "cabal-repository" { nativeBuildInputs = [ pkgs.cabal-install ]; } ''
+            mkdir "$out"
+            ${lib.concatMapStrings (tool: ''
+              cp ${tool.src} "$out/${tool.pname}-${tool.version}.tar.gz"
+            '') cabalTools}
+            # Cabal writes the cache of the folder at its first use: here, while it can
+            export HOME="$TMPDIR"
+            printf 'repository nix-store\n  url: file+noindex://%s\n' "$out" > "$HOME/config"
+            cabal --config-file="$HOME/config" list --simple-output > /dev/null
+            test -e "$out/noindex.cache"
+          '';
         in {
           packages = {
             rocksdb-haskell-jprupp = hs.rocksdb-haskell-jprupp;
             default = hs.rocksdb-haskell-jprupp;
-            inherit (dev) dev-tests release-tests docs;
           };
           # `nix flake check` builds the package, so it runs the tests
           checks.default = hs.rocksdb-haskell-jprupp;
-          # `nix develop`: GHC with the dependencies of the package, and
-          # the tools to build and format it with Cabal
+          # `nix develop`, and `haskell-dev --nix`: GHC with the
+          # dependencies of the package and of its tests from the package
+          # set above, and the tools to build and format it with Cabal.
+          # Cabal's configuration there names no Hackage, so Cabal
+          # downloads nothing: its one repository is a folder of the Nix
+          # store with the source of each tool of build-tool-depends,
+          # which Cabal builds itself.
           devShells.default = hs.shellFor {
             packages = p: [ p.rocksdb-haskell-jprupp ];
             nativeBuildInputs = [
               pkgs.cabal-install
+              pkgs.hpack
               pkgs.haskell-language-server
               pkgs.hlint
               pkgs.ormolu
             ];
+            shellHook = ''
+              export CABAL_CONFIG=${pkgs.writeText "cabal.config" ''
+                repository nix-store
+                  url: file+noindex://${cabalRepository}
+              ''}
+            '';
           };
         });
     in {

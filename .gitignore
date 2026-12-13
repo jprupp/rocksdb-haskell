@@ -19,4 +19,5 @@ librocksdb.so
 *.liquid
 hie.yaml
 .haskell-dev/
+dist-haskell-dev*/
 .stack-work-docs/
