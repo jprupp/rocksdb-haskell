@@ -101,7 +101,7 @@ maintained as `rocksdb-haskell-jprupp`.
 | Chunks         | Hundreds of entries from one foreign call, in either direction, within a prefix |
 | Tuning         | Bloom filters, fixed-length prefix extractor, shared LRU block cache           |
 | Limits         | Memtable and WAL size limits, open file limit                                  |
-| Administration | Properties (memory use, statistics, SST files), approximate sizes, destroy, repair |
+| Administration | Properties (memory use, statistics, SST files), approximate sizes                      |
 
 ### What is not included
 
@@ -385,8 +385,7 @@ withSnapshot db $ \snap -> do
 ```
 
 When the snapshot's lifetime does not fit a scope, use `createSnapshot` and
-`releaseSnapshot`. `withIterSnap` and `withIterSnapCF` iterate over a raw
-`Snapshot`.
+`releaseSnapshot`.
 
 ### Iterators
 
@@ -407,8 +406,7 @@ withIter db $ \it -> do
   return users
 ```
 
-`createIterator`, `createIteratorSnap` and `destroyIterator` manage iterators
-by hand.
+`createIteratorConfig` manages an iterator by hand: see Bounded iterators.
 
 ### Bounded iterators
 
@@ -735,10 +733,6 @@ getPropertyCF db cf CurSizeAllMemTables
 approximateSize db ("a", "z")
 ```
 
-`destroy` deletes a closed database and `repair` tries to recover a damaged one.
-Both take a raw `Options` pointer, which the public API does not let you build
-yet, so in practice they are only usable from inside the library.
-
 ## Configuration
 
 `Config` has a `Default` instance: all flags off and all sizes left to RocksDB.
@@ -809,13 +803,13 @@ every open file and every memtable can grow without bound.
 | Packed batches           | `writePacked`, `packOps`, `PackedOp`, `packedHeaderSize`, `pokePackedHeader` |
 | Bulk loading             | `withSstFile`, `sstPut`, `ingestFiles`, `ingestFilesCF`                      |
 | Snapshots                | `withSnapshot`, `createSnapshot`, `releaseSnapshot`            |
-| Creating iterators       | `withIter`, `withIterCF`, `withIterSnap`, `withIterSnapCF`     |
+| Creating iterators       | `withIter`, `withIterCF`                                       |
 | Bounded iterators        | `IterConfig`, `withIterConfig`, `createIteratorConfig`, `prefixUpperBound` |
 | Moving iterators         | `iterSeek`, `iterFirst`, `iterLast`, `iterNext`, `iterPrev`    |
 | Reading from iterators   | `iterKey`, `iterValue`, `iterEntry`, `iterValid`, `iterGetError` |
 | Reading in chunks        | `iterChunk`, `ChunkConfig`                                     |
 | Reading a number of entries | `iterEntries`, `iterEntriesBack`, `iterEntriesPrefix`, `iterEntriesPrefixBack` |
-| Administration           | `getProperty`, `getPropertyCF`, `approximateSize`, `compactRange`, `destroy`, `repair` |
+| Administration           | `getProperty`, `getPropertyCF`, `approximateSize`, `compactRange` |
 | Flushing                 | `flush`                                                        |
 
 The FFI bindings (`Database.RocksDB.C`) and helpers (`Database.RocksDB.Internal`)
@@ -850,11 +844,12 @@ that makes a merge operator of two functions.
   the last prefix of the database, and no more: the iterator stays within
   the prefix of the key it finds.
 - Destroy an iterator from `createIteratorConfig` with the action that came
-  with it, not with `destroyIterator`, which would leave its bounds and read
-  options allocated.
-- Calls into RocksDB are `safe` foreign calls, so they do not block other
-  Haskell threads, but each one costs more than an `unsafe` call, and much
-  more when threads compete for capabilities. A scan by single steps makes
+  with it, which frees its bounds and read options.
+- Calls into RocksDB are `safe` foreign calls, except four that only read
+  the state of an iterator or append to a buffer (`iter_valid`, `iter_key`,
+  `iter_value` and `sstfilewriter_put`). A `safe` call does not block other
+  Haskell threads, but costs more than an `unsafe` call, and much more when
+  threads compete for capabilities. A scan by single steps makes
   one for every entry: read ranges with `iterChunk`. A `write` makes one
   for every operation: write batches of thousands with `writePacked`.
 - A chunk for `writePacked` is checked for its lengths, not for its column
@@ -958,9 +953,6 @@ a database: the edges that more cases would meet by chance, such as an
 empty key, a limit of bytes met exactly or a delete of an absent key, are
 examples of their own. `stack test --test-arguments=--qc-max-success=500`
 runs a longer search.
-
-`destroy` and `repair` have no tests: they take the `Options` of the C API,
-which this package gives no way to create.
 
 ### Contributing
 

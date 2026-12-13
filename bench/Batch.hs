@@ -114,6 +114,8 @@ ready ops = do
     PutCF _ k v -> B.length k + B.length v
     Del k -> B.length k
     DelCF _ k -> B.length k
+    Merge k v -> B.length k + B.length v
+    MergeCF _ k v -> B.length k + B.length v
   return ops
 
 -- | The seconds that a way takes to write a batch of new keys.

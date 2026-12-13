@@ -8,6 +8,8 @@
   It replaces the flake of haskell.nix; `nix develop` still gives a shell.
 
 ### Changed
+
+- The lower bound of `base` is 4.14 (GHC 8.10), which the sources need.
 - The documentation check passes: `Database.RocksDB` now exports the types
   of the C handles (`RocksDB`, `Options`, `WriteOpts` and the `L...` types
   they point to), so the pages link them, and the comments no longer link
@@ -25,6 +27,17 @@
   all the same, and no test failed when the flag was not set.
 
 ### Removed
+
+- `destroy` and `repair` of `Database.RocksDB`, with the bindings
+  `c_rocksdb_destroy_db` and `c_rocksdb_repair_db` of the hidden
+  `Database.RocksDB.C`: they took the `Options` of the C API, which no
+  exported function makes, so nobody could call them.
+- The iterator functions that predate `withSnapshot` and `withIterConfig`:
+  `withIterSnap`, `withIterSnapCF`, `createIterator`, `createIteratorSnap`,
+  `destroyIterator` and `destroyReadOpts`. Read
+  through the t'DB' that `withSnapshot` gives, with `withIter`; for
+  bounds, or to manage an iterator by hand, use `withIterConfig` and
+  `createIteratorConfig`.
 - `withOptions`, `withOptionsCF` and `cIntToInt` of the hidden
   `Database.RocksDB.Internal`, which nothing called.
 - Four bindings of the hidden `Database.RocksDB.C` that nothing called:
@@ -34,6 +47,7 @@
 ## 2.8.1
 
 ### Added
+
 - Table files written outside a database and taken in whole: `withSstFile`
   and `sstPut` write one from keys in rising order, and `ingestFiles` and
   `ingestFilesCF` hand files to a database, moved or copied, all or none
@@ -44,6 +58,7 @@
   filter.
 
 ### Changed
+
 - CI runs through the workflow that the Haskell packages of jprupp share in
   [jprupp/tools](https://github.com/jprupp/tools), with the check of
   `stack.yaml` for local paths (`check-stack-paths`) and the cache of the
@@ -128,9 +143,7 @@
    nothing written.
 
    A record can also ask for a merge (`PackedMerge`), which is handed to
-   `rocksdb_writebatch_merge`. The binding still has no way to give a
-   column family a merge operator, so RocksDB refuses such a batch; the
-   format has it so that it need not change later.
+   `rocksdb_writebatch_merge`.
 
    The format is this package's own. It is not RocksDB's internal encoding
    of a batch (`rocksdb_writebatch_create_from`), which would save a copy
@@ -350,21 +363,17 @@
 
  * Correct bug where database was ignoring prefix length config.
 
-
 ## 2.1.2
 
  * Correct bug when opening database with column families.
 
-
 ## 2.1.1
 
  * Expose ColumnFamily type.
- 
 
 ## 2.1.0
 
  * Add support for column families.
-
 
 ## 2.0.0
 
@@ -372,21 +381,17 @@
  * Rewrite most of the code to make it faster and easier to use
  * Remove many features that I don't need or want to maintain
 
-
 ## 1.0.1
 
  * Add support for UTF-8 characters in a database's path
-
 
 ## 1.0.0
 
  * First version by Serokell
 
-
 ## 0.3x.0
 
  * ResourceT is no longer compulsory
-
 
 ## 0.2.0
 
@@ -395,7 +400,6 @@
    bloom filter implementation
  * write batch values no longer require a `memcpy` to be early-finalizer-safe
    (introduced in 0.1.1)
-
 
 ## 0.1.0
 
@@ -406,7 +410,6 @@
  * links against shared library (LevelDB v1.3 or higher)
  * LevelDB 1.3 API fully supported (including custom comparators, excluding
    custom environments)
-
 
 ## 0.0.x
 

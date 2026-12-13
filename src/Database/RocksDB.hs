@@ -45,8 +45,7 @@
 --   heap. t'Config' exposes the settings that put a ceiling on it, because an
 --   indexer that grows until the machine runs out of memory is not usable.
 --
--- This is the only module that needs to be imported. It re-exports
--- "Database.RocksDB.Base", which in turn re-exports the iterator functions.
+-- This is the only module that needs to be imported.
 --
 -- = Quick start
 --

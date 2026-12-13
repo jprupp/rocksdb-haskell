@@ -10,15 +10,15 @@
 -- Stability   : experimental
 -- Portability : non-portable
 --
--- Internal types and helpers shared by the other modules. The t'DB' and t'Config'
--- types are re-exported by "Database.RocksDB"; everything else is an
--- implementation detail.
+-- Internal types and helpers shared by the other modules. The t'DB', t'Config' and
+-- t'MergeOperator' types are re-exported by "Database.RocksDB"; everything
+-- else is an implementation detail.
 module Database.RocksDB.Internal
   ( Config (..),
     MergeOperator (..),
     DB (..),
 
-    -- * Smart constructors & extractors
+    -- * Option builders
     withOptionsCache,
     withOptionsCFCache,
     withBlockCache,
@@ -33,7 +33,7 @@ module Database.RocksDB.Internal
     cSizeToInt,
     intToCSize,
     intToCInt,
-    boolToNum,
+    boolToCBool,
   )
 where
 
@@ -116,7 +116,7 @@ data Config = Config
     -- | bytes of a least-recently-used block cache shared
     -- by the database and all its column families
     -- ('Nothing': RocksDB gives each column family its
-    -- own default cache, of 32 MiB in RocksDB 8);
+    -- own default cache);
     -- database-wide, ignored in column family configs
     blockCacheSize :: !(Maybe Int),
     -- | keep index and filter blocks in the block cache,
@@ -388,23 +388,23 @@ withBlockCache Config {blockCacheSize = Just n} f =
     c_rocksdb_cache_destroy
     (f . Just)
 
--- | Create read options, reading from a snapshot if one is given, and pass them
--- to a function. They are destroyed when it returns.
-withReadOpts :: Maybe Snapshot -> (ReadOpts -> IO a) -> IO a
-withReadOpts maybe_snap_ptr =
+-- | Create default read options and pass them to a function. They are
+-- destroyed when it returns.
+withReadOpts :: (ReadOpts -> IO a) -> IO a
+withReadOpts =
   bracket
-    (createReadOpts maybe_snap_ptr)
-    c_rocksdb_readoptions_destroy
+    (createReadOpts Nothing)
+    destroyReadOpts
 
--- | Create read options without bracket management.
--- Caller is responsible for calling 'destroyReadOpts'.
+-- | Create read options without bracket management, reading from a snapshot
+-- if one is given. Caller is responsible for calling 'destroyReadOpts'.
 createReadOpts :: Maybe Snapshot -> IO ReadOpts
 createReadOpts maybe_snap_ptr = do
   read_opts_ptr <- c_rocksdb_readoptions_create
   forM_ maybe_snap_ptr $ c_rocksdb_readoptions_set_snapshot read_opts_ptr
   return read_opts_ptr
 
--- | Destroy read options, such as those 'Database.RocksDB.createIteratorSnap' returns.
+-- | Destroy read options made by 'createReadOpts'.
 destroyReadOpts :: ReadOpts -> IO ()
 destroyReadOpts = c_rocksdb_readoptions_destroy
 
@@ -458,9 +458,3 @@ intToCSize = fromIntegral
 intToCInt :: Int -> CInt
 intToCInt = fromIntegral
 {-# INLINE intToCInt #-}
-
--- | Convert a 'Bool' to @1@ or @0@.
-boolToNum :: (Num b) => Bool -> b
-boolToNum True = fromIntegral (1 :: Int)
-boolToNum False = fromIntegral (0 :: Int)
-{-# INLINE boolToNum #-}

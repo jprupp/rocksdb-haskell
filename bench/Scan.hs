@@ -36,7 +36,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.Default (def)
-import Data.List (isInfixOf, sort)
+import Data.List (foldl', isInfixOf, sort)
 import Database.RocksDB
 import GHC.Clock (getMonotonicTime)
 import GHC.Conc (getNumProcessors)

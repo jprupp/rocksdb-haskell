@@ -15,7 +15,7 @@
 -- snapshots, iterators) are managed with bracket-style functions such as
 -- 'withDB', 'withSnapshot' and 'withIter', which release them when the
 -- supplied action returns or throws. Manual variants such as 'createSnapshot'
--- and 'createIterator' exist for cases where the lifetime of a resource cannot
+-- and 'createIteratorConfig' exist for cases where the lifetime of a resource cannot
 -- be expressed as a scope.
 --
 -- A t'DB' handle is safe to use from many threads at once.
@@ -85,8 +85,6 @@ module Database.RocksDB.Base
     Property (..),
     getProperty,
     getPropertyCF,
-    destroy,
-    repair,
     approximateSize,
     compactRange,
     flush,
@@ -185,7 +183,7 @@ withDB :: FilePath -> Config -> (DB -> IO a) -> IO a
 withDB path config f =
   withBlockCache config $ \cache ->
     withOptionsCache cache config $ \opts_ptr ->
-      withReadOpts Nothing $ \read_opts ->
+      withReadOpts $ \read_opts ->
         withWriteOpts $ \write_opts ->
           bracket (create_db opts_ptr read_opts write_opts) destroy_db f
   where
@@ -235,7 +233,7 @@ withDBCF path config cf_cfgs f =
   withBlockCache config $ \cache ->
     withOptionsCache cache config $ \opts_ptr ->
       withOptionsCFCache cache (map snd cf_cfgs) $ \cf_opts ->
-        withReadOpts Nothing $ \read_opts ->
+        withReadOpts $ \read_opts ->
           withWriteOpts $ \write_opts ->
             withStrings (map fst cf_cfgs) $ \cf_names ->
               allocaArray (length cf_cfgs + 1) $ \cf_names_array ->
@@ -387,21 +385,6 @@ propertyName = \case
   CurSizeAllMemTables -> "rocksdb.cur-size-all-mem-tables"
   BlockCacheUsage -> "rocksdb.block-cache-usage"
   PropertyName n -> n
-
--- | Destroy the given RocksDB database, deleting all of its files. The
--- database must not be open. Throws an 'IOError' on failure.
-destroy :: FilePath -> Options -> IO ()
-destroy path opts_ptr =
-  withCString path $ \path_ptr ->
-    throwIfErr "destroy" $ c_rocksdb_destroy_db opts_ptr path_ptr
-
--- | Try to recover as much data as possible from a corrupted database. Some
--- data may be lost. The database must not be open. Throws an 'IOError' on
--- failure.
-repair :: FilePath -> Options -> IO ()
-repair path opts_ptr =
-  withCString path $ \path_ptr ->
-    throwIfErr "repair" $ c_rocksdb_repair_db opts_ptr path_ptr
 
 -- | A key range given as @(start, limit)@. The start key is included and the
 -- limit key is excluded.
@@ -1063,7 +1046,7 @@ ingestCommon :: DB -> Maybe ColumnFamily -> Bool -> [FilePath] -> IO ()
 ingestCommon _ _ _ [] = return ()
 ingestCommon DB {rocksDB = db_ptr} mcf move paths =
   bracket c_rocksdb_ingestexternalfileoptions_create c_rocksdb_ingestexternalfileoptions_destroy $ \opts -> do
-    c_rocksdb_ingestexternalfileoptions_set_move_files opts (boolToNum move)
+    c_rocksdb_ingestexternalfileoptions_set_move_files opts (boolToCBool move)
     withMany withCString paths $ \names ->
       withArrayLen names $ \count list ->
         throwIfErr "ingest" $ case mcf of

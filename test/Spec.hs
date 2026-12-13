@@ -31,7 +31,7 @@
 module Main (main) where
 
 import Control.Concurrent.Async
-import Control.Exception (bracket, evaluate, try)
+import Control.Exception (evaluate, try)
 import Control.Monad
 import Data.Bits (shiftR)
 import Data.ByteString (ByteString)
@@ -64,7 +64,7 @@ import Text.Printf
 -- otherwise (@--qc-max-success@, for a longer search).
 main :: IO ()
 main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
-  around (withTunedDB ["one", "two", "tree"]) tunedSpec
+  around (withTunedDB ["one", "two", "three"]) tunedSpec
   around withPlainDB plainSpec
   around withPlainDB chunkSpec
   chunkErrorSpec
@@ -184,7 +184,7 @@ tableProperty name text =
     ]
 
 -------------------------------------------------------------------------------
--- Examples against a tuned database
+-- The bound that ends a prefix
 -------------------------------------------------------------------------------
 
 boundSpec :: Spec
@@ -202,6 +202,10 @@ boundSpec = describe "The bound that ends a prefix" $ do
           Nothing -> BS.all (== 0xff) prefix
           -- a key that has the prefix, and one that most likely has not
           Just b -> inside b (prefix <> rest) && inside b rest
+
+-------------------------------------------------------------------------------
+-- Examples against a tuned database
+-------------------------------------------------------------------------------
 
 tunedSpec :: SpecWith DB
 tunedSpec = do
@@ -559,45 +563,12 @@ plainSpec = do
         getCF snap other "x" `shouldReturn` Just "100"
         withIter snap forwards `shouldReturn` [("a", "1"), ("b", "2")]
         withIterCF snap other forwards `shouldReturn` [("x", "100")]
-        bracket (createIterator snap Nothing) destroyIterator forwards
-          `shouldReturn` [("a", "1"), ("b", "2")]
       withIter db forwards `shouldReturn` [("a", "changed"), ("c", "3")]
     it "writes through a snapshot to the live database" $ \db ->
       withSnapshot db $ \snap -> do
         put snap "k" "v"
         get snap "k" `shouldReturn` Nothing
         get db "k" `shouldReturn` Just "v"
-    it "pins iterators to a snapshot given to them" $ \db -> do
-      other <- firstFamily db
-      put db "a" "1"
-      put db "b" "2"
-      putCF db other "x" "100"
-      bracket (createSnapshot db) releaseSnapshot $ \(_, snap) -> do
-        put db "a" "modified"
-        put db "c" "3"
-        putCF db other "x" "modified"
-        putCF db other "z" "300"
-        -- the live handle, with the snapshot passed to the iterator
-        withIterSnap db (Just snap) forwards `shouldReturn` [("a", "1"), ("b", "2")]
-        withIterSnapCF db (Just snap) other forwards `shouldReturn` [("x", "100")]
-        -- without one, they read the database as it is now
-        withIterSnap db Nothing forwards
-          `shouldReturn` [("a", "modified"), ("b", "2"), ("c", "3")]
-        withIterSnapCF db Nothing other forwards
-          `shouldReturn` [("x", "modified"), ("z", "300")]
-    it "pins an iterator created by hand, which owns its read options" $ \db -> do
-      put db "m" "10"
-      put db "n" "20"
-      bracket (createSnapshot db) releaseSnapshot $ \(_, snap) -> do
-        put db "m" "changed"
-        let create = createIteratorSnap db (Just snap) Nothing
-            destroy' (itr, opts) = destroyIterator itr >> forM_ opts destroyReadOpts
-        bracket create destroy' $ \(itr, opts) -> do
-          opts `shouldSatisfy` isJust
-          forwards itr `shouldReturn` [("m", "10"), ("n", "20")]
-        bracket (createIteratorSnap db Nothing Nothing) destroy' $ \(itr, opts) -> do
-          opts `shouldSatisfy` isNothing
-          forwards itr `shouldReturn` [("m", "changed"), ("n", "20")]
 
 -------------------------------------------------------------------------------
 -- Reading many entries in one call

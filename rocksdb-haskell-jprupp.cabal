@@ -45,7 +45,7 @@ library
   extra-libraries:
       rocksdb
   build-depends:
-      base >=4.9 && <5
+      base >=4.14 && <5
     , bytestring
     , data-default
     , directory
@@ -65,7 +65,7 @@ test-suite spec
   build-depends:
       QuickCheck
     , async
-    , base >=4.9 && <5
+    , base >=4.14 && <5
     , bytestring
     , containers
     , data-default
@@ -84,7 +84,7 @@ benchmark batch
   ghc-options: -Wall -O2 -threaded -rtsopts -with-rtsopts=-N4
   build-depends:
       async
-    , base >=4.9 && <5
+    , base >=4.14 && <5
     , bytestring
     , data-default
     , directory
@@ -100,7 +100,7 @@ benchmark scan
   ghc-options: -Wall -O2 -threaded -rtsopts -with-rtsopts=-N4
   build-depends:
       async
-    , base >=4.9 && <5
+    , base >=4.14 && <5
     , bytestring
     , data-default
     , directory

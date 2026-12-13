@@ -1,7 +1,4 @@
 {-# LANGUAGE CApiFFI #-}
-{-# LANGUAGE CPP #-}
-{-# LANGUAGE EmptyDataDecls #-}
-{-# LANGUAGE ForeignFunctionInterface #-}
 
 -- |
 -- Module      : Database.RocksDB.C
@@ -19,12 +16,17 @@
 -- by storing a @malloc@-allocated error message in it, which the caller must
 -- free. See 'Database.RocksDB.Internal.throwIfErr'.
 --
--- The bindings are @safe@ foreign calls. RocksDB calls can take a long time,
--- for example when they wait for disk or for a compaction to make room, and a
--- @safe@ call lets other Haskell threads keep running meanwhile. The extra
--- cost per call is worth that in a concurrent program. Where it adds up, in
--- a scan that moves an iterator once for every entry or a batch that is
--- given its keys one by one, the answer is fewer calls and not unsafe ones:
+-- The bindings are @safe@ foreign calls, except four that are @unsafe@:
+-- 'c_rocksdb_iter_valid', 'c_rocksdb_iter_key' and 'c_rocksdb_iter_value',
+-- which only read the state of the iterator, and
+-- 'c_rocksdb_sstfilewriter_put', which copies a pair into a buffer and writes
+-- to the file once in a few hundred calls. RocksDB calls
+-- that can take a long time, for example when they wait for disk or for a
+-- compaction to make room, are @safe@: a @safe@ call lets other Haskell
+-- threads keep running meanwhile. The extra cost per call is worth that in a
+-- concurrent program. Where it adds up, in a scan that moves an iterator
+-- once for every entry or a batch that is given its keys one by one, the
+-- answer is fewer calls and not unsafe ones:
 -- 'c_rocksdb_haskell_iter_chunk' reads many entries in one, and
 -- 'c_rocksdb_haskell_writebatch_add_packed' adds many operations to a batch
 -- in one.
@@ -94,8 +96,6 @@ module Database.RocksDB.C
     c_rocksdb_compactoptions_set_bottommost_level_compaction,
     c_rocksdb_compact_range_opt,
     c_rocksdb_compact_range_cf_opt,
-    c_rocksdb_destroy_db,
-    c_rocksdb_repair_db,
     c_rocksdb_create_iterator,
     c_rocksdb_create_iterator_cf,
     c_rocksdb_iter_destroy,
@@ -504,14 +504,6 @@ foreign import ccall safe "rocksdb/c.h rocksdb_approximate_sizes"
     ErrPtr ->
     IO ()
 
--- | Binding to @rocksdb_destroy_db@.
-foreign import ccall safe "rocksdb/c.h rocksdb_destroy_db"
-  c_rocksdb_destroy_db :: Options -> DBName -> ErrPtr -> IO ()
-
--- | Binding to @rocksdb_repair_db@.
-foreign import ccall safe "rocksdb/c.h rocksdb_repair_db"
-  c_rocksdb_repair_db :: Options -> DBName -> ErrPtr -> IO ()
-
 --
 -- Iterator
 --
@@ -806,7 +798,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_options_create"
   c_rocksdb_options_create :: IO Options
 
 -- | Binding to @rocksdb_options_destroy@.
-foreign import ccall "rocksdb/c.h rocksdb_options_destroy"
+foreign import ccall safe "rocksdb/c.h rocksdb_options_destroy"
   c_rocksdb_options_destroy :: Options -> IO ()
 
 -- | Binding to @rocksdb_options_set_create_if_missing@.
@@ -857,6 +849,34 @@ foreign import ccall safe "rocksdb/c.h rocksdb_options_set_prefix_extractor"
     IO ()
 
 --
+-- Compaction
+--
+
+-- | Binding to @rocksdb_compactoptions_create@.
+foreign import ccall safe "rocksdb/c.h rocksdb_compactoptions_create"
+  c_rocksdb_compactoptions_create :: IO CompactOptions
+
+-- | Binding to @rocksdb_compactoptions_destroy@.
+foreign import ccall safe "rocksdb/c.h rocksdb_compactoptions_destroy"
+  c_rocksdb_compactoptions_destroy :: CompactOptions -> IO ()
+
+-- | Binding to @rocksdb_compactoptions_set_bottommost_level_compaction@.
+foreign import ccall safe "rocksdb/c.h rocksdb_compactoptions_set_bottommost_level_compaction"
+  c_rocksdb_compactoptions_set_bottommost_level_compaction :: CompactOptions -> CUChar -> IO ()
+
+-- | Binding to @rocksdb_compact_range_opt@. A null key leaves that end of
+-- the range open.
+foreign import ccall safe "rocksdb/c.h rocksdb_compact_range_opt"
+  c_rocksdb_compact_range_opt ::
+    RocksDB -> CompactOptions -> CString -> CSize -> CString -> CSize -> IO ()
+
+-- | Binding to @rocksdb_compact_range_cf_opt@. A null key leaves that end
+-- of the range open.
+foreign import ccall safe "rocksdb/c.h rocksdb_compact_range_cf_opt"
+  c_rocksdb_compact_range_cf_opt ::
+    RocksDB -> ColumnFamily -> CompactOptions -> CString -> CSize -> CString -> CSize -> IO ()
+
+--
 -- Block-Based Options
 --
 
@@ -897,30 +917,6 @@ foreign import ccall safe "rocksdb/c.h rocksdb_block_based_options_set_cache_ind
     BlockBasedOptions ->
     CUChar ->
     IO ()
-
--- | Binding to @rocksdb_compactoptions_create@.
-foreign import ccall safe "rocksdb/c.h rocksdb_compactoptions_create"
-  c_rocksdb_compactoptions_create :: IO CompactOptions
-
--- | Binding to @rocksdb_compactoptions_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_compactoptions_destroy"
-  c_rocksdb_compactoptions_destroy :: CompactOptions -> IO ()
-
--- | Binding to @rocksdb_compactoptions_set_bottommost_level_compaction@.
-foreign import ccall safe "rocksdb/c.h rocksdb_compactoptions_set_bottommost_level_compaction"
-  c_rocksdb_compactoptions_set_bottommost_level_compaction :: CompactOptions -> CUChar -> IO ()
-
--- | Binding to @rocksdb_compact_range_opt@. A null key leaves that end of
--- the range open.
-foreign import ccall safe "rocksdb/c.h rocksdb_compact_range_opt"
-  c_rocksdb_compact_range_opt ::
-    RocksDB -> CompactOptions -> CString -> CSize -> CString -> CSize -> IO ()
-
--- | Binding to @rocksdb_compact_range_cf_opt@. A null key leaves that end
--- of the range open.
-foreign import ccall safe "rocksdb/c.h rocksdb_compact_range_cf_opt"
-  c_rocksdb_compact_range_cf_opt ::
-    RocksDB -> ColumnFamily -> CompactOptions -> CString -> CSize -> CString -> CSize -> IO ()
 
 -- | Binding to @rocksdb_block_based_options_set_index_type@.
 foreign import ccall safe "rocksdb/c.h rocksdb_block_based_options_set_index_type"
@@ -984,7 +980,8 @@ foreign import ccall safe "rocksdb/c.h rocksdb_slicetransform_create_fixed_prefi
 -- for the bits per key, and with too few of them builds no filter at all.
 -- Nothing fails; lookups of absent keys are just as slow as without a filter.
 --
--- So this import alone uses the @capi@ calling convention. GHC then calls the
+-- So this is the one import from @rocksdb\/c.h@ that uses the @capi@
+-- calling convention. GHC then calls the
 -- function through a stub that it compiles against @rocksdb\/c.h@, and the C
 -- compiler converts the argument to the type that the installed RocksDB
 -- declares, whichever it is.
@@ -1113,7 +1110,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_ingestexternalfileoptions_create"
 
 -- | Binding to @rocksdb_ingestexternalfileoptions_set_move_files@.
 foreign import ccall safe "rocksdb/c.h rocksdb_ingestexternalfileoptions_set_move_files"
-  c_rocksdb_ingestexternalfileoptions_set_move_files :: IngestOptions -> CUChar -> IO ()
+  c_rocksdb_ingestexternalfileoptions_set_move_files :: IngestOptions -> CBool -> IO ()
 
 -- | Binding to @rocksdb_ingestexternalfileoptions_destroy@.
 foreign import ccall safe "rocksdb/c.h rocksdb_ingestexternalfileoptions_destroy"

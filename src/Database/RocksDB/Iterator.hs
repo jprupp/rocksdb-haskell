@@ -94,7 +94,7 @@
 --
 -- @
 -- -- the same scan again, in chunks
--- usersFrom db = 'withIter' db $ \it -> do
+-- usersFrom db = 'withIter' db $ \\it -> do
 --     'iterSeek' it "user:"
 --     let go acc = do
 --             (entries, more) <- 'iterChunk' it def{'chunkPrefix' = "user:"}
@@ -136,8 +136,6 @@ module Database.RocksDB.Iterator
     -- * Bracket-style iteration
     withIter,
     withIterCF,
-    withIterSnap,
-    withIterSnapCF,
 
     -- * Bounded iteration
     IterConfig (..),
@@ -145,11 +143,7 @@ module Database.RocksDB.Iterator
     prefixUpperBound,
 
     -- * Manual iterator management
-    createIterator,
-    createIteratorSnap,
     createIteratorConfig,
-    destroyIterator,
-    destroyReadOpts,
 
     -- * Iterator operations
     iterEntry,
@@ -195,64 +189,21 @@ import Foreign.C.Types (CChar, CSize)
 --
 -- Iterator should not be used after computation ends.
 withIter :: DB -> (Iterator -> IO a) -> IO a
-withIter db = withIterCommon db Nothing Nothing
+withIter db = withIterCommon db Nothing
 
 -- | Like 'withIter', but iterate over the given column family.
 withIterCF :: DB -> ColumnFamily -> (Iterator -> IO a) -> IO a
-withIterCF db cf = withIterCommon db Nothing (Just cf)
-
--- | Create 'Iterator' on a specific snapshot.
---
--- If 'Nothing' is passed, the iterator creates its own implicit snapshot.
--- If 'Just snapshot' is passed, the iterator uses the provided snapshot,
--- enabling consistent reads across multiple iterators and point queries.
---
--- Iterator should not be used after computation ends.
-withIterSnap ::
-  DB ->
-  Maybe Snapshot ->
-  (Iterator -> IO a) ->
-  IO a
-withIterSnap db msnap = withIterCommon db msnap Nothing
-
--- | Create 'Iterator' on a column family with a specific snapshot.
---
--- If 'Nothing' is passed for snapshot, the iterator creates its own implicit snapshot.
--- If 'Just snapshot' is passed, the iterator uses the provided snapshot.
-withIterSnapCF ::
-  DB ->
-  Maybe Snapshot ->
-  ColumnFamily ->
-  (Iterator -> IO a) ->
-  IO a
-withIterSnapCF db msnap cf = withIterCommon db msnap (Just cf)
+withIterCF db cf = withIterCommon db (Just cf)
 
 -- | Create an iterator over the default column family, or over a column family
--- if one is given, reading from a snapshot if one is given.
+-- if one is given, with the read options of the t'DB'.
 withIterCommon ::
   DB ->
-  Maybe Snapshot ->
   Maybe ColumnFamily ->
   (Iterator -> IO a) ->
   IO a
-withIterCommon db@DB {readOpts = read_opts} msnap mcf f =
-  case msnap of
-    Nothing ->
-      -- Use DB's readOpts (iterator creates implicit snapshot)
-      bracket (create_iterator read_opts) destroy_iterator f
-    Just snap ->
-      -- Create temporary ReadOpts with the provided snapshot
-      bracket create_read_opts destroy_read_opts $ \ro ->
-        bracket (create_iterator ro) destroy_iterator f
-      where
-        create_read_opts = do
-          ro <- c_rocksdb_readoptions_create
-          c_rocksdb_readoptions_set_snapshot ro snap
-          return ro
-        destroy_read_opts = c_rocksdb_readoptions_destroy
-  where
-    destroy_iterator = c_rocksdb_iter_destroy
-    create_iterator ro = createIteratorWithOpts db ro mcf
+withIterCommon db@DB {readOpts = read_opts} mcf =
+  bracket (createIteratorWithOpts db read_opts mcf) c_rocksdb_iter_destroy
 
 -- | Where an iterator stops, and what a seek promises. 'def' asks for
 -- nothing, which gives the iterator that 'withIter' creates; override the
@@ -363,9 +314,9 @@ withIterConfig db mcf cfg f =
 --
 -- It returns the iterator and the action that destroys it. Run the action
 -- once, when done with the iterator, and before the t'DB' is closed or its
--- snapshot released. Do not use 'destroyIterator' on this iterator: RocksDB
--- keeps pointers to the bounds for as long as the iterator lives, so they
--- are in memory that only that action frees, along with the read options.
+-- snapshot released. RocksDB keeps pointers to the
+-- bounds for as long as the iterator lives, so they are in memory that only
+-- that action frees, along with the read options.
 --
 -- For automatic resource management, prefer 'withIterConfig'.
 createIteratorConfig :: DB -> Maybe ColumnFamily -> IterConfig -> IO (Iterator, IO ())
@@ -399,38 +350,6 @@ createIteratorConfig db mcf cfg = mask_ $ do
       set ro ptr (intToCSize len)
       return ptr
 
--- | Manually create unmanaged iterator, over the default column family or over
--- a column family if one is given. It uses the 'readOpts' of the t'DB', so if
--- the t'DB' comes from 'Database.RocksDB.withSnapshot' it reads from that
--- snapshot. It must be released with 'destroyIterator', and must not outlive
--- the t'DB'.
-createIterator :: DB -> Maybe ColumnFamily -> IO Iterator
-createIterator db@DB {readOpts = read_opts} mcf =
-  createIteratorWithOpts db read_opts mcf
-
--- | Manually create unmanaged iterator on a specific snapshot.
---
--- If 'Nothing' is passed, behaves like 'createIterator'.
--- If 'Just snapshot' is passed, creates a 'ReadOpts' tied to that snapshot.
---
--- Returns both the 'Iterator' and the 'ReadOpts' that was created.
--- Both must be destroyed: use 'destroyIterator' for the iterator,
--- and 'destroyReadOpts' for the read options.
---
--- For automatic resource management, prefer 'withIterSnap'.
-createIteratorSnap ::
-  DB ->
-  Maybe Snapshot ->
-  Maybe ColumnFamily ->
-  IO (Iterator, Maybe ReadOpts)
-createIteratorSnap db msnap mcf = case msnap of
-  Nothing -> (,Nothing) <$> createIterator db mcf
-  Just snap -> do
-    ro <- c_rocksdb_readoptions_create
-    c_rocksdb_readoptions_set_snapshot ro snap
-    it <- createIteratorWithOpts db ro mcf
-    return (it, Just ro)
-
 -- | Internal: create iterator with explicit ReadOpts.
 createIteratorWithOpts ::
   DB ->
@@ -441,11 +360,6 @@ createIteratorWithOpts DB {rocksDB = rocks_db} ro mcf =
   throwErrnoIfNull "create_iterator" $ case mcf of
     Just cf -> c_rocksdb_create_iterator_cf rocks_db ro cf
     Nothing -> c_rocksdb_create_iterator rocks_db ro
-
--- | Destroy unmanaged iterator created with 'createIterator' or
--- 'createIteratorSnap'. It must not be used afterwards.
-destroyIterator :: Iterator -> IO ()
-destroyIterator = c_rocksdb_iter_destroy
 
 -- | An iterator is either positioned at a key\/value pair, or not valid. This
 -- function returns /true/ iff the iterator is valid.
