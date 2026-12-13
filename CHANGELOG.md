@@ -27,6 +27,9 @@
 ### Removed
 - `withOptions`, `withOptionsCF` and `cIntToInt` of the hidden
   `Database.RocksDB.Internal`, which nothing called.
+- Four bindings of the hidden `Database.RocksDB.C` that nothing called:
+  `c_rocksdb_drop_column_family`, `c_rocksdb_filterpolicy_destroy`,
+  `c_rocksdb_slicetransform_destroy` and `c_rocksdb_writebatch_clear`.
 
 ## 2.8.1
 

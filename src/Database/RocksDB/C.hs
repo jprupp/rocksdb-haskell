@@ -71,7 +71,6 @@ module Database.RocksDB.C
     c_rocksdb_open_column_families,
     c_rocksdb_close,
     c_rocksdb_create_column_family,
-    c_rocksdb_drop_column_family,
     c_rocksdb_column_family_handle_destroy,
     c_rocksdb_put,
     c_rocksdb_put_cf,
@@ -112,7 +111,6 @@ module Database.RocksDB.C
     c_rocksdb_haskell_iter_chunk,
     c_rocksdb_writebatch_create,
     c_rocksdb_writebatch_destroy,
-    c_rocksdb_writebatch_clear,
     c_rocksdb_writebatch_put,
     c_rocksdb_writebatch_put_cf,
     c_rocksdb_writebatch_delete,
@@ -158,8 +156,6 @@ module Database.RocksDB.C
     c_rocksdb_cache_create_lru,
     c_rocksdb_cache_destroy,
     c_rocksdb_slicetransform_create_fixed_prefix,
-    c_rocksdb_slicetransform_destroy,
-    c_rocksdb_filterpolicy_destroy,
     c_rocksdb_filterpolicy_create_bloom_full,
     c_rocksdb_readoptions_create,
     c_rocksdb_readoptions_destroy,
@@ -316,14 +312,6 @@ foreign import ccall safe "rocksdb/c.h rocksdb_create_column_family"
     CFName ->
     ErrPtr ->
     IO ColumnFamily
-
--- | Binding to @rocksdb_drop_column_family@.
-foreign import ccall safe "rocksdb/c.h rocksdb_drop_column_family"
-  c_rocksdb_drop_column_family ::
-    RocksDB ->
-    ColumnFamily ->
-    ErrPtr ->
-    IO ()
 
 -- | Binding to @rocksdb_column_family_handle_destroy@.
 foreign import ccall safe "rocksdb/c.h rocksdb_column_family_handle_destroy"
@@ -632,10 +620,6 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_create"
 -- | Binding to @rocksdb_writebatch_destroy@.
 foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_destroy"
   c_rocksdb_writebatch_destroy :: WriteBatch -> IO ()
-
--- | Binding to @rocksdb_writebatch_clear@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_clear"
-  c_rocksdb_writebatch_clear :: WriteBatch -> IO ()
 
 -- | Binding to @rocksdb_writebatch_put@.
 foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_put"
@@ -988,17 +972,9 @@ foreign import ccall safe "rocksdb/c.h rocksdb_cache_destroy"
 foreign import ccall safe "rocksdb/c.h rocksdb_slicetransform_create_fixed_prefix"
   c_rocksdb_slicetransform_create_fixed_prefix :: CSize -> IO SliceTransform
 
--- | Binding to @rocksdb_slicetransform_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_slicetransform_destroy"
-  c_rocksdb_slicetransform_destroy :: SliceTransform -> IO ()
-
 --
 -- Bloom Filter
 --
-
--- | Binding to @rocksdb_filterpolicy_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_filterpolicy_destroy"
-  c_rocksdb_filterpolicy_destroy :: FilterPolicy -> IO ()
 
 -- | Binding to @rocksdb_filterpolicy_create_bloom_full@.
 --
