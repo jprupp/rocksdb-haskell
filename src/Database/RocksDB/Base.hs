@@ -757,8 +757,8 @@ write DB {rocksDB = db_ptr, writeOpts = write_opts} batch =
 
 -- $handles
 --
--- The handles of RocksDB's C API: a t'DB', a 'Snapshot' and the other types here
--- are pointers to the C objects named @L...@. They are listed so that the types
+-- The handles of RocksDB's C API, which a t'DB' holds: 'Snapshot' and the other
+-- types here are pointers to the C objects named @L...@. They are listed so that the types
 -- of this module can be followed to their definitions; a program has no use
 -- for their contents.
 
@@ -1038,7 +1038,7 @@ ingestFiles db = ingestCommon db Nothing
 -- a file replaces the same key in the database. Files whose ranges of
 -- keys overlap each other are taken too, at different levels, which costs
 -- the compactions that files apart do not. Throws an 'IOError' if a file
--- is no table file.
+-- is not a table file.
 ingestFilesCF :: DB -> ColumnFamily -> Bool -> [FilePath] -> IO ()
 ingestFilesCF db cf = ingestCommon db (Just cf)
 

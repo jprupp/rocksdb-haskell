@@ -180,14 +180,14 @@ import Foreign.C.Error (throwErrnoIfNull)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CChar, CSize)
 
--- | Create 'Iterator' and use it.
+-- | Create an 'Iterator' and use it.
 --
 -- Note that an 'Iterator' creates a snapshot of the database implicitly, so
 -- updates written after the iterator was created are not visible. To read
 -- from an older 'Snapshot' instead, create the iterator from the t'DB' that
 -- 'Database.RocksDB.withSnapshot' provides: its 'readOpts' carry the snapshot.
 --
--- Iterator should not be used after computation ends.
+-- The iterator must not be used after the function returns.
 withIter :: DB -> (Iterator -> IO a) -> IO a
 withIter db = withIterCommon db Nothing
 
@@ -305,7 +305,7 @@ prefixUpperBound prefix =
 -- costs slightly more than with 'withIter', since it gets read options of
 -- its own and the bounds are copied.
 --
--- Iterator should not be used after computation ends.
+-- The iterator must not be used after the function returns.
 withIterConfig :: DB -> Maybe ColumnFamily -> IterConfig -> (Iterator -> IO a) -> IO a
 withIterConfig db mcf cfg f =
   bracket (createIteratorConfig db mcf cfg) snd (f . fst)
@@ -412,7 +412,7 @@ iterPrev it = do
   when valid $ c_rocksdb_iter_prev it
 
 -- | Return the key for the current entry if the iterator is currently
--- positioned at an entry, ie. 'iterValid'.
+-- positioned at an entry, i.e. 'iterValid'.
 --
 -- The key is copied, because RocksDB reuses the memory behind it as soon as the
 -- iterator moves.
@@ -420,19 +420,19 @@ iterKey :: Iterator -> IO (Maybe ByteString)
 iterKey it = iterString it c_rocksdb_iter_key
 
 -- | Return the value for the current entry if the iterator is currently
--- positioned at an entry, ie. 'iterValid'.
+-- positioned at an entry, i.e. 'iterValid'.
 iterValue :: Iterator -> IO (Maybe ByteString)
 iterValue it = iterString it c_rocksdb_iter_value
 
 -- | Return the current entry as a pair, if the iterator is currently positioned
--- at an entry, ie. 'iterValid'.
+-- at an entry, i.e. 'iterValid'.
 iterEntry :: Iterator -> IO (Maybe (ByteString, ByteString))
 iterEntry it = do
   mkey <- iterKey it
   mval <- iterValue it
   return $ (,) <$> mkey <*> mval
 
--- | Check for errors
+-- | Check for errors.
 --
 -- Note that this captures somewhat severe errors such as a corrupted database.
 -- An iterator that becomes invalid because of an error looks the same as one

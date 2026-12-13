@@ -24,7 +24,7 @@
   the C API, which no exported function makes, so nobody could call them.
 - The iterator functions that predate `withSnapshot` and `withIterConfig`:
   `withIterSnap`, `withIterSnapCF`, `createIterator`, `createIteratorSnap`,
-  `destroyIterator` and `destroyReadOpts`. Read through the t'DB' that
+  `destroyIterator` and `destroyReadOpts`. Read through the `DB` that
   `withSnapshot` gives, with `withIter`; for bounds, or to manage an iterator
   by hand, use `withIterConfig` and `createIteratorConfig`.
 - `withOptions`, `withOptionsCF` and `cIntToInt` of the hidden

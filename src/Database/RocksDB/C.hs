@@ -438,7 +438,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_multi_get"
     Ptr CSize ->
     -- | values
     Ptr CString ->
-    -- | values sizes
+    -- | value sizes
     Ptr CSize ->
     ErrPtr ->
     IO ()
@@ -458,7 +458,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_multi_get_cf"
     Ptr CSize ->
     -- | values
     Ptr CString ->
-    -- | values sizes
+    -- | value sizes
     Ptr CSize ->
     ErrPtr ->
     IO ()

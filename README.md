@@ -50,8 +50,8 @@ Links: [API documentation](https://hackage.haskell.org/package/rocksdb-haskell-j
 
 ## Install
 
-You need the RocksDB C library and its headers (the headers too: the Bloom
-filter binding is compiled against `rocksdb/c.h`).
+You need the RocksDB C library and its headers (the headers too: the package's
+C code and the Bloom filter binding are compiled against `rocksdb/c.h`).
 
 ```sh
 sudo apt-get install librocksdb-dev    # Debian, Ubuntu
@@ -538,8 +538,8 @@ property, as `filter block size`.
   batches of thousands with `writePacked`.
 - A column family with merge records must get its `mergeOperator` from every
   program that opens the database: see [Merge records](#merge-records-change-a-value-without-reading-it).
-- A database written before 2.6.2 has no Bloom filters in its table files
-  (RocksDB 6.24 or later); files get them as they are rewritten.
+- A database written by a version before 2.6.2 with RocksDB 6.24 or later has
+  no Bloom filters in its table files; files get them as they are rewritten.
 - The compiler does not check a foreign import against RocksDB's header. A
   binding with the wrong type builds and runs, with garbage in place of the
   argument.
