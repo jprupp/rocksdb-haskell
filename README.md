@@ -90,7 +90,7 @@ maintained as `rocksdb-haskell-jprupp`.
 | Area           | What you get                                                                   |
 | -------------- | ------------------------------------------------------------------------------ |
 | Basic access   | `get`, `put`, `delete` on strict `ByteString` keys and values                  |
-| Batches        | Atomic `write` of many puts and deletes, across column families                |
+| Batches        | Atomic `write` of many puts, deletes and merges, across column families        |
 | Packed batches | A batch of any size handed to RocksDB in a few foreign calls, from your buffers |
 | Merges         | Change a value without reading it: merge records, and a merge operator in C    |
 | Multi-get      | `multiGet` reads many keys in one call to RocksDB's `MultiGet`                 |
@@ -101,7 +101,8 @@ maintained as `rocksdb-haskell-jprupp`.
 | Chunks         | Hundreds of entries from one foreign call, in either direction, within a prefix |
 | Tuning         | Bloom filters, fixed-length prefix extractor, shared LRU block cache           |
 | Limits         | Memtable and WAL size limits, open file limit                                  |
-| Administration | Properties (memory use, statistics, SST files), approximate sizes                      |
+| Bulk loading   | Table files written apart and ingested whole, with no log or compaction        |
+| Administration | Properties (memory use, statistics, SST files), approximate sizes, `flush`, `compactRange` |
 
 ### What is not included
 
@@ -795,7 +796,7 @@ every open file and every memtable can grow without bound.
 
 | Part                     | Contents                                                       |
 | ------------------------ | -------------------------------------------------------------- |
-| Types                    | `DB`, `Config`, `BatchOp`, `ColumnFamily`, `Snapshot`, `Iterator`, `Property`, `Range` |
+| Types                    | `DB` (with `columnFamilies`), `Config`, `BatchOp`, `ColumnFamily`, `Snapshot`, `ReadOpts`, `Iterator`, `SstWriter`, `Property` (with `PropertyName`), `Range` |
 | Merge operators          | `MergeOperator`, `FullMerge`, `PartialMerge`                   |
 | Opening                  | `withDB`, `withDBCF`                                           |
 | Reading and writing      | `get`, `getCF`, `multiGet`, `multiGetCF`, `put`, `putCF`, `delete`, `deleteCF`, `write` |
@@ -871,43 +872,47 @@ that makes a merge operator of two functions.
 - A merge operator is called from RocksDB's threads, several at a time. It
   must be a C function that keeps no state between calls, and must return
   memory from `malloc`.
-- Releases before 2.6.2 built no Bloom filters on RocksDB 6.24 or later,
-  whatever `bloomFilter` said: they passed the bits per key as an integer to a
-  function that had come to take a `double`. A database written by one of them
-  has no filters in its table files. After upgrading, files get them as they
-  are written, and the memory the filters need comes with them. The size of
+- A database written before 2.6.2 has no Bloom filters in its table files
+  (RocksDB 6.24 or later): files get them as they are rewritten. The size of
   the filters of a column family is in the `rocksdb.aggregated-table-properties`
   property, as `filter block size`.
 - The compiler does not check a foreign import against RocksDB's header. A
   binding with the wrong type builds and runs, with garbage in place of the
-  argument; the two fixed in 2.6.2 went unnoticed for years.
+  argument.
 
-## Building and testing
+## Development
 
-Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a release.
+Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and
+Cabal work too, and are tested before a release.
+
+**The project's own checks** run on Nix, because `haskell-dev.toml` says
+`builder = "nix"`: `haskell-dev test` and `haskell-dev docs` of
+[haskell-dev](https://github.com/jprupp/tools) build with Cabal in the flake's
+development shell (`nix develop`), compiling only what changed, run the tests
+and check the comments. `--stack` or `--cabal` on the command line runs them
+with Stack or Cabal instead.
 
 **With Nix.**
 
 ```sh
-nix build             # rocksdb-haskell-jprupp: builds the library and runs its tests
-nix flake check       # the same, as the flake's check
-nix develop           # a shell: GHC with every dependency, cabal-install, hpack
+nix develop                    # a shell: GHC with every dependency,
+                               # cabal-install, hpack, haskell-language-server,
+                               # hlint and ormolu
 nix develop -c cabal test      # build and test with Cabal in it, offline
 nix develop -c cabal haddock   # the Haddock pages
 ```
 
-`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default `doCheck`): a failing test fails the build. To use the package from another flake, add `inputs.rocksdb-haskell.url = "github:jprupp/rocksdb-haskell";` and take `rocksdb-haskell.packages.${system}.default`. `flake.nix` names the project's binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user it trusts, or with `--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new file before a build.
-`nix develop` opens a shell with GHC, the dependencies, cabal-install, haskell-language-server, hlint and ormolu.
+To use the package from another flake, add `inputs.rocksdb-haskell.url =
+"github:jprupp/rocksdb-haskell";` and take
+`rocksdb-haskell.packages.${system}.default`. `flake.nix` names the project's
+binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user
+it trusts, or with `--accept-flake-config`. Nix sees only the files that git
+knows: `git add -N` a new file before a build.
 
-**With Stack.** `stack build` and `stack test`, on the snapshot of `stack.yaml`.
+**With Cabal.** `cabal build` and `cabal test`: the `.cabal` file is in the
+repository (generated from `package.yaml` by hpack).
 
-**With Cabal.** `cabal build` and `cabal test`: the `.cabal` file is in the repository (generated from `package.yaml` by hpack).
-
-**The project's own checks** run on Nix, because `haskell-dev.toml` says `builder = "nix"`: `haskell-dev test` and `haskell-dev docs` of [haskell-dev](https://github.com/jprupp/tools) build with Cabal in the flake's development shell (`nix develop`), compiling only what changed, run the tests and check the comments. `--stack` or `--cabal` on the command line runs them with Stack or Cabal instead.
-
-## Development
-
-### Stack
+### Stack, benchmarks and tests
 
 ```sh
 git clone https://github.com/jprupp/rocksdb-haskell.git
