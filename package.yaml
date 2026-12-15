@@ -13,7 +13,9 @@ extra-source-files:
   - AUTHORS
   - cbits/rocksdb_haskell.h
 
-ghc-options: -Wall
+ghc-options:
+  - -Wall
+  - -Wcompat
 
 dependencies:
   - base >= 4.14 && < 5

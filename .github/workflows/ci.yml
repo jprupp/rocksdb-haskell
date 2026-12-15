@@ -16,3 +16,4 @@ jobs:
     with:
       apt-packages: librocksdb-dev
       bench: true
+    werror: true

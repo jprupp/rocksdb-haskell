@@ -36,7 +36,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.Default (def)
-import Data.List (foldl', isInfixOf, sort)
+import Data.List (isInfixOf, sort)
+import Data.List qualified as List
 import Database.RocksDB
 import GHC.Clock (getMonotonicTime)
 import GHC.Conc (getNumProcessors)
@@ -106,7 +107,7 @@ chunks n it = go (Total 0 0)
   where
     go !total = do
       (entries, more) <- iterChunk it def {chunkEntries = n}
-      let total' = foldl' add total entries
+      let total' = List.foldl' add total entries
       if more then go total' else return total'
 
 -- | The seconds that so many threads take to scan the whole database at the
