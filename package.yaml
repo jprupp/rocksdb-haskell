@@ -19,9 +19,9 @@ ghc-options:
 
 dependencies:
   - base >= 4.14 && < 5
-  - bytestring
-  - data-default
-  - directory
+  - bytestring < 0.13
+  - data-default < 0.9
+  - directory < 1.4
 
 library:
   source-dirs: src
@@ -46,13 +46,13 @@ tests:
       - -with-rtsopts=-N
     dependencies:
       - rocksdb-haskell-jprupp
-      - hspec
-      - QuickCheck
-      - temporary
-      - async
-      - containers
-      - directory
-      - filepath
+      - hspec < 2.12
+      - QuickCheck < 2.20
+      - temporary < 1.4
+      - async < 2.3
+      - containers < 0.9
+      - directory < 1.4
+      - filepath < 1.6
 
 # The two benchmarks share a directory, and each is one file: without
 # other-modules, each would take the file of the other for a module.
@@ -70,8 +70,8 @@ benchmarks:
       - -with-rtsopts=-N4
     dependencies:
       - rocksdb-haskell-jprupp
-      - async
-      - temporary
+      - async < 2.3
+      - temporary < 1.4
   batch:
     main: Batch.hs
     source-dirs: bench
@@ -85,5 +85,5 @@ benchmarks:
       - -with-rtsopts=-N4
     dependencies:
       - rocksdb-haskell-jprupp
-      - async
-      - temporary
+      - async < 2.3
+      - temporary < 1.4
