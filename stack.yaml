@@ -1,4 +1,4 @@
-resolver: nightly-2026-08-11
+resolver: nightly-2026-12-18
 nix:
   packages:
     - rocksdb
