@@ -577,14 +577,14 @@ git clone https://github.com/jprupp/rocksdb-haskell.git
 cd rocksdb-haskell
 nix develop                    # GHC, every dependency, cabal-install, hpack,
                                # haskell-language-server, hlint and ormolu
-nix develop -c cabal test      # build and test, offline
+haskell-dev test               # build and test, offline
 nix develop -c cabal haddock   # the Haddock pages
 ```
 
 [haskell-dev](https://github.com/jprupp/tools) wraps this: `haskell-dev build`,
 `haskell-dev test` and `haskell-dev docs` use Nix, as `haskell-dev.toml` says;
-`--stack` or `--cabal` picks another builder. Stack (`stack build`, `stack
-test`, `stack bench`, `stack haddock --no-haddock-deps`) and plain Cabal work
+`--stack` picks Stack. Stack (`stack build`, `stack
+test`, `stack bench`, `stack haddock --no-haddock-deps`) works
 too, and CI runs Stack against the system RocksDB. Nix sees only files that git
 knows: `git add -N` a new file before building.
 
