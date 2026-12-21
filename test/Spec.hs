@@ -530,10 +530,16 @@ plainSpec = do
       write db (map Del dead)
       let bounded = withIterConfig db Nothing defaultIterConfig {upperBound = prefixUpperBound "a"} (from "a2")
           unbounded = withIter db $ \itr -> iterSeek itr "a2" >> iterKey itr
-      bounded `shouldReturn` []
-      unbounded `shouldReturn` Just "c1"
-      -- how much faster the bound is (1,000 times, when measured) is not
-      -- tested: no count of the markers read is given, and a time is no event
+      (b, bc) <- withPerfCounts bounded
+      (u, uc) <- withPerfCounts unbounded
+      -- the unbounded scan steps over every marker (20,000 measured); the
+      -- bound ends the other at once (0 measured). 100 is half a percent of
+      -- the markers: far from both, and no more than a RocksDB that peeks
+      -- past the bound by a few entries would read
+      deletesSkipped uc `shouldSatisfy` (>= 20000)
+      deletesSkipped bc `shouldSatisfy` (< 100)
+      b `shouldBe` []
+      u `shouldBe` Just "c1"
 
   describe "Snapshots" $ do
     it "hides later writes and deletes from every kind of read" $ \db -> do
