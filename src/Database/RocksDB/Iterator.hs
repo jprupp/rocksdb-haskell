@@ -65,7 +65,7 @@
 -- @
 -- -- the same scan, which ends where the keys of "user:" end
 -- usersFrom db =
---     'withIterConfig' db Nothing def{'upperBound' = 'prefixUpperBound' "user:"} $ \\it -> do
+--     'withIterConfig' db Nothing defaultIterConfig{'upperBound' = 'prefixUpperBound' "user:"} $ \\it -> do
 --         'iterSeek' it "user:"
 --         let go acc = 'iterEntry' it >>= \\case
 --                 Just kv -> 'iterNext' it >> go (kv : acc)
@@ -97,7 +97,7 @@
 -- usersFrom db = 'withIter' db $ \\it -> do
 --     'iterSeek' it "user:"
 --     let go acc = do
---             (entries, more) <- 'iterChunk' it def{'chunkPrefix' = "user:"}
+--             (entries, more) <- 'iterChunk' it defaultChunkConfig{'chunkPrefix' = "user:"}
 --             let acc' = entries : acc
 --             if more then go acc' else return (concat (reverse acc'))
 --     go []
@@ -139,6 +139,7 @@ module Database.RocksDB.Iterator
 
     -- * Bounded iteration
     IterConfig (..),
+    defaultIterConfig,
     withIterConfig,
     prefixUpperBound,
 
@@ -163,6 +164,7 @@ module Database.RocksDB.Iterator
     iterEntriesPrefix,
     iterEntriesPrefixBack,
     ChunkConfig (..),
+    defaultChunkConfig,
     iterChunk,
   )
 where
@@ -172,7 +174,6 @@ import Control.Monad (forM, forM_, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
 import Data.ByteString.Unsafe qualified as BU
-import Data.Default (Default (..))
 import Database.RocksDB.C
 import Database.RocksDB.Internal
 import Foreign
@@ -205,12 +206,12 @@ withIterCommon ::
 withIterCommon db@DB {readOpts = read_opts} mcf =
   bracket (createIteratorWithOpts db read_opts mcf) c_rocksdb_iter_destroy
 
--- | Where an iterator stops, and what a seek promises. 'def' asks for
+-- | Where an iterator stops, and what a seek promises. 'defaultIterConfig' asks for
 -- nothing, which gives the iterator that 'withIter' creates; override the
 -- fields you need:
 --
 -- @
--- def { 'upperBound' = 'prefixUpperBound' "user:" }
+-- defaultIterConfig { 'upperBound' = 'prefixUpperBound' "user:" }
 -- @
 --
 -- The fields are the read options of RocksDB that concern iterators and that
@@ -266,14 +267,14 @@ data IterConfig = IterConfig
   deriving (Eq, Show)
 
 -- | No bounds, and seeks as RocksDB does them by default.
-instance Default IterConfig where
-  def =
-    IterConfig
-      { lowerBound = Nothing,
-        upperBound = Nothing,
-        prefixSameAsStart = False,
-        totalOrderSeek = False
-      }
+defaultIterConfig :: IterConfig
+defaultIterConfig =
+  IterConfig
+    { lowerBound = Nothing,
+      upperBound = Nothing,
+      prefixSameAsStart = False,
+      totalOrderSeek = False
+    }
 
 -- | The smallest key that is greater than every key that starts with the
 -- given prefix: the 'upperBound' of a scan of the prefix.
@@ -497,14 +498,14 @@ iterEntriesPrefixBack it prefix n =
 -- | A chunk with no limit on its bytes and no prefix, for the functions that
 -- promise a number of entries.
 whole :: ChunkConfig
-whole = def {chunkBytes = maxBound}
+whole = defaultChunkConfig {chunkBytes = maxBound}
 
 -- | What one call of 'iterChunk' reads: how much, which keys, and in which
--- direction. 'def' reads forwards, any key, up to 256 entries or 1 MiB;
+-- direction. 'defaultChunkConfig' reads forwards, any key, up to 256 entries or 1 MiB;
 -- override the fields you need:
 --
 -- @
--- def { 'chunkPrefix' = "user:" }
+-- defaultChunkConfig { 'chunkPrefix' = "user:" }
 -- @
 --
 -- The two limits are there for different reasons. 'chunkEntries' spreads
@@ -538,14 +539,14 @@ data ChunkConfig = ChunkConfig
   deriving (Eq, Show)
 
 -- | Forwards, any key, up to 256 entries or 1 MiB of keys and values.
-instance Default ChunkConfig where
-  def =
-    ChunkConfig
-      { chunkEntries = 256,
-        chunkBytes = 1024 * 1024,
-        chunkPrefix = B.empty,
-        chunkBackwards = False
-      }
+defaultChunkConfig :: ChunkConfig
+defaultChunkConfig =
+  ChunkConfig
+    { chunkEntries = 256,
+      chunkBytes = 1024 * 1024,
+      chunkPrefix = B.empty,
+      chunkBackwards = False
+    }
 
 -- | Read the next entries, as a t'ChunkConfig' says, from the one the
 -- iterator is on, and tell whether more follow.
@@ -559,7 +560,7 @@ instance Default ChunkConfig where
 -- -- every entry whose key starts with "user:"
 -- 'iterSeek' it "user:"
 -- let go acc = do
---         (entries, more) <- 'iterChunk' it def{'chunkPrefix' = "user:"}
+--         (entries, more) <- 'iterChunk' it defaultChunkConfig{'chunkPrefix' = "user:"}
 --         let acc' = entries : acc
 --         if more then go acc' else return (concat (reverse acc'))
 -- go []

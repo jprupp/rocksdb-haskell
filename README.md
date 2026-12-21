@@ -64,8 +64,7 @@ If the build fails with `cannot find -lrocksdb` or `rocksdb/c.h: No such file`,
 RocksDB is not where the compiler looks: pass its directories with
 `--extra-include-dirs` and `--extra-lib-dirs` (Cabal or Stack).
 
-Then add `rocksdb-haskell-jprupp` to `build-depends` of your project, and
-`data-default`, which gives you `def` for the default `Config`. If your Stack
+Then add `rocksdb-haskell-jprupp` to `build-depends` of your project. If your Stack
 snapshot lacks the package, add it to `stack.yaml`:
 
 ```yaml
@@ -89,12 +88,11 @@ add bindings are welcome.
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-import Data.Default (def)
 import Database.RocksDB
 
 main :: IO ()
 main = do
-  let cfg = def {createIfMissing = True, bloomFilter = True}
+  let cfg = defaultConfig {createIfMissing = True, bloomFilter = True}
   withDB "/tmp/example" cfg $ \db -> do
     put db "hello" "world"
     get db "hello" >>= print -- Just "world"
@@ -196,7 +194,7 @@ looking past it. The second argument is the column family, or `Nothing` for the
 default one.
 
 ```haskell
-withIterConfig db Nothing def {upperBound = prefixUpperBound "user:"} $ \it -> do
+withIterConfig db Nothing defaultIterConfig {upperBound = prefixUpperBound "user:"} $ \it -> do
   iterSeek it "user:"
   let go acc =
         iterEntry it >>= \case
@@ -205,7 +203,7 @@ withIterConfig db Nothing def {upperBound = prefixUpperBound "user:"} $ \it -> d
   go []
 ```
 
-`IterConfig` has four fields, all off in `def`:
+`IterConfig` has four fields, all off in `defaultIterConfig`:
 
 | Field               | Type               | What it does                                                       |
 | ------------------- | ------------------ | ------------------------------------------------------------------ |
@@ -248,7 +246,7 @@ hundreds of entries from one call, with a flag that says whether more follow:
 withIter db $ \it -> do
   iterSeek it "user:"
   let go acc = do
-        (entries, more) <- iterChunk it def {chunkPrefix = "user:"}
+        (entries, more) <- iterChunk it defaultChunkConfig {chunkPrefix = "user:"}
         let acc' = entries : acc
         if more then go acc' else return (concat (reverse acc'))
   go []
@@ -359,8 +357,8 @@ read and when a compaction brings the records and the value together.
 
 ```haskell
 -- a column family of counters, with RocksDB's own operator for them
-let counters = def {mergeOperator = Just UInt64Add}
-withDBCF "/tmp/example-merge" def {createIfMissing = True} [("hits", counters)] $ \db -> do
+let counters = defaultConfig {mergeOperator = Just UInt64Add}
+withDBCF "/tmp/example-merge" defaultConfig {createIfMissing = True} [("hits", counters)] $ \db -> do
   let [hits] = columnFamilies db
       five = BS.pack [5, 0, 0, 0, 0, 0, 0, 0] -- eight bytes, least significant first
   mergeCF db hits "home" five -- no read
@@ -403,7 +401,7 @@ foreign import ccall "&my_full_merge" myFullMerge :: FunPtr FullMerge
 foreign import ccall "&my_partial_merge" myPartialMerge :: FunPtr PartialMerge
 
 mine :: Config
-mine = def {mergeOperator = Just (MergeFunctions "my-merge" myFullMerge myPartialMerge)}
+mine = defaultConfig {mergeOperator = Just (MergeFunctions "my-merge" myFullMerge myPartialMerge)}
 ```
 
 A function returns the new bytes in memory from `malloc`, which RocksDB frees,
@@ -454,7 +452,7 @@ approximateSize db ("a", "z")
 
 ## Configuration
 
-`Config` has a `Default` instance: all flags off and all sizes left to RocksDB.
+`defaultConfig` is the `Config` with all flags off and all sizes left to RocksDB.
 Database-wide fields are ignored in the `Config` of a column family; the column
 family fields of the database's own `Config` are for its default column family.
 

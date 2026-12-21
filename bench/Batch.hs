@@ -46,7 +46,6 @@ import Control.Monad (forM, forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
 import Data.ByteString.Char8 qualified as C
-import Data.Default (def)
 import Data.IORef (atomicModifyIORef', newIORef)
 import Data.List (sort)
 import Database.RocksDB
@@ -150,7 +149,7 @@ median measure = do
 
 main :: IO ()
 main = withSystemTempDirectory "rocksdb-bench" $ \dir -> do
-  let config = def {createIfMissing = True, createMissingColumnFamilies = True}
+  let config = defaultConfig {createIfMissing = True, createMissingColumnFamilies = True}
       families = [(n, config) | n <- ["one", "two", "three", "four"]]
   withDBCF dir config families $ \db -> do
     caps <- getNumCapabilities

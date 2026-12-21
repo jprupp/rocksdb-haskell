@@ -15,6 +15,7 @@
 -- else is an implementation detail.
 module Database.RocksDB.Internal
   ( Config (..),
+    defaultConfig,
     MergeOperator (..),
     DB (..),
 
@@ -39,7 +40,6 @@ where
 
 import Control.Exception
 import Control.Monad
-import Data.Default
 import Data.Maybe (isJust)
 import Database.RocksDB.C
 import Foreign
@@ -68,11 +68,11 @@ data DB = DB
     writeOpts :: !WriteOpts
   }
 
--- | Configuration of a database or column family. Use 'def' for the defaults
+-- | Configuration of a database or column family. Start from 'defaultConfig'
 -- and override the fields you need:
 --
 -- @
--- def { 'createIfMissing' = True, 'bloomFilter' = True }
+-- defaultConfig { 'createIfMissing' = True, 'bloomFilter' = True }
 -- @
 --
 -- Some fields only apply to the database as a whole and are ignored in the
@@ -276,26 +276,26 @@ data MergeOperator
   deriving (Eq, Show)
 
 -- | All flags off and all sizes left to RocksDB defaults.
-instance Default Config where
-  def =
-    Config
-      { createIfMissing = False,
-        errorIfExists = False,
-        paranoidChecks = False,
-        createMissingColumnFamilies = False,
-        maxFiles = Nothing,
-        prefixLength = Nothing,
-        bloomFilter = False,
-        writeBufferSize = Nothing,
-        dbWriteBufferSize = Nothing,
-        blockCacheSize = Nothing,
-        cacheIndexAndFilterBlocks = False,
-        partitionIndexAndFilters = False,
-        maxTotalWalSize = Nothing,
-        maxBackgroundJobs = Nothing,
-        mergeOperator = Nothing,
-        disableAutoCompactions = False
-      }
+defaultConfig :: Config
+defaultConfig =
+  Config
+    { createIfMissing = False,
+      errorIfExists = False,
+      paranoidChecks = False,
+      createMissingColumnFamilies = False,
+      maxFiles = Nothing,
+      prefixLength = Nothing,
+      bloomFilter = False,
+      writeBufferSize = Nothing,
+      dbWriteBufferSize = Nothing,
+      blockCacheSize = Nothing,
+      cacheIndexAndFilterBlocks = False,
+      partitionIndexAndFilters = False,
+      maxTotalWalSize = Nothing,
+      maxBackgroundJobs = Nothing,
+      mergeOperator = Nothing,
+      disableAutoCompactions = False
+    }
 
 -- | @rocksdb_block_based_table_index_type_two_level_index_search@: an index
 -- of the pieces of the index.
