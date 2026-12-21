@@ -8,4 +8,3 @@ hie.yaml
 dist-haskell-dev*/
 .stack-work-docs/
 # written from package.yaml by hpack, never committed
-*.cabal
