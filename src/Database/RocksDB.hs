@@ -24,12 +24,11 @@
 --
 -- @
 -- -- with OverloadedStrings
--- import Data.Default (def)
 -- import Database.RocksDB
 --
 -- main :: IO ()
 -- main =
---     'withDB' "\/tmp\/example" def{'createIfMissing' = True} $ \\db -> do
+--     'withDB' "\/tmp\/example" defaultConfig{'createIfMissing' = True} $ \\db -> do
 --         'put' db "hello" "world"
 --         'get' db "hello" >>= print            -- Just "world"
 --         'write' db ['Put' "a" "1", 'Put' "b" "2", 'Del' "hello"]

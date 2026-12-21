@@ -35,7 +35,6 @@ import Control.Monad (forM, forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
 import Data.ByteString.Char8 qualified as C
-import Data.Default (def)
 import Data.List (isInfixOf, sort)
 import Data.List qualified as List
 import Database.RocksDB
@@ -106,7 +105,7 @@ chunks :: Int -> Scan
 chunks n it = go (Total 0 0)
   where
     go !total = do
-      (entries, more) <- iterChunk it def {chunkEntries = n}
+      (entries, more) <- iterChunk it defaultChunkConfig {chunkEntries = n}
       let total' = List.foldl' add total entries
       if more then go total' else return total'
 
@@ -132,7 +131,7 @@ median measure = do
 
 main :: IO ()
 main = withSystemTempDirectory "rocksdb-bench" $ \dir ->
-  withDB dir def {createIfMissing = True} $ \db -> do
+  withDB dir defaultConfig {createIfMissing = True} $ \db -> do
     forM_ [0, 1000 .. entryCount - 1] $ \i ->
       write db [Put (key j) (value j) | j <- [i .. min entryCount (i + 1000) - 1]]
     -- Compacted, the entries are in a table file, where those of a database

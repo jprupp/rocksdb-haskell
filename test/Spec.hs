@@ -38,7 +38,6 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Internal qualified as BI
-import Data.Default (def)
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -55,7 +54,8 @@ import System.IO.Error (ioeGetErrorString)
 import System.IO.Temp
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
-import Test.Hspec.Runner (configQuickCheckMaxSuccess, defaultConfig, hspecWith)
+import Test.Hspec.Runner (configQuickCheckMaxSuccess, hspecWith)
+import Test.Hspec.Runner qualified as Hspec
 import Test.QuickCheck hiding (Property)
 import Test.QuickCheck qualified as QC
 import Text.Printf
@@ -63,7 +63,7 @@ import Text.Printf
 -- | The suite, with 10 cases a property unless the command line says
 -- otherwise (@--qc-max-success@, for a longer search).
 main :: IO ()
-main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
+main = hspecWith Hspec.defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
   around (withTunedDB ["one", "two", "three"]) tunedSpec
   around withPlainDB plainSpec
   around withPlainDB chunkSpec
@@ -83,7 +83,7 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
 -- tuned for point lookups would have. The older tests run against it.
 tuned :: Config
 tuned =
-  def
+  defaultConfig
     { createIfMissing = True,
       errorIfExists = True,
       bloomFilter = True,
@@ -93,7 +93,7 @@ tuned =
 -- | The defaults, creating the database. Tests that iterate over the whole
 -- database use it, since a prefix extractor changes what a seek promises.
 plain :: Config
-plain = def {createIfMissing = True}
+plain = defaultConfig {createIfMissing = True}
 
 -- | Run a test in a temporary directory that is deleted afterwards.
 withTempPath :: (FilePath -> IO a) -> IO a
@@ -249,7 +249,7 @@ tunedSpec = do
         from k itr = iterSeek itr k >> map fst <$> scan iterNext itr
     it "stays within the prefix it was sent to" $ \db -> do
       fill db
-      withIterConfig db Nothing def {prefixSameAsStart = True} $ \itr -> do
+      withIterConfig db Nothing defaultIterConfig {prefixSameAsStart = True} $ \itr -> do
         from "bbb" itr `shouldReturn` ["bbb1", "bbb2"]
         iterGetError itr `shouldReturn` Nothing
         -- the same iterator, sent elsewhere, has its bound there
@@ -258,7 +258,7 @@ tunedSpec = do
         from "abc" itr `shouldReturn` []
     it "stays within the prefix of the key it finds at either end" $ \db -> do
       fill db
-      withIterConfig db Nothing def {prefixSameAsStart = True} $ \itr -> do
+      withIterConfig db Nothing defaultIterConfig {prefixSameAsStart = True} $ \itr -> do
         map fst <$> forwards itr `shouldReturn` ["aaa1", "aaa2"]
         map fst <$> backwards itr `shouldReturn` ["ccc1"]
     it "walks every prefix in order when asked for the total order" $ \db -> do
@@ -266,7 +266,7 @@ tunedSpec = do
       -- in a table file, where the filters of prefixes would stop a seek
       -- to a prefix that no key has, without the total order
       flush db Nothing
-      withIterConfig db Nothing def {totalOrderSeek = True} $ \itr -> do
+      withIterConfig db Nothing defaultIterConfig {totalOrderSeek = True} $ \itr -> do
         map fst <$> forwards itr `shouldReturn` keys
         map fst <$> backwards itr `shouldReturn` reverse keys
         from "abc" itr `shouldReturn` ["bbb1", "bbb2", "ccc1"]
@@ -470,53 +470,53 @@ plainSpec = do
         from k itr = iterSeek itr k >> map fst <$> scan iterNext itr
     it "stops below an upper bound, which is outside" $ \db -> do
       fill db
-      withIterConfig db Nothing def {upperBound = Just "b2"} $ \itr -> do
+      withIterConfig db Nothing defaultIterConfig {upperBound = Just "b2"} $ \itr -> do
         from "a2" itr `shouldReturn` ["a2", "b1"]
         iterGetError itr `shouldReturn` Nothing
         map fst <$> backwards itr `shouldReturn` ["b1", "a2", "a1"]
         from "b2" itr `shouldReturn` []
     it "stops at a lower bound, which is inside" $ \db -> do
       fill db
-      withIterConfig db Nothing def {lowerBound = Just "b1"} $ \itr -> do
+      withIterConfig db Nothing defaultIterConfig {lowerBound = Just "b1"} $ \itr -> do
         map fst <$> backwards itr `shouldReturn` ["c2", "c1", "b2", "b1"]
         map fst <$> forwards itr `shouldReturn` ["b1", "b2", "c1", "c2"]
         from "a1" itr `shouldReturn` ["b1", "b2", "c1", "c2"]
     it "keeps between two bounds" $ \db -> do
       fill db
-      let cfg = def {lowerBound = Just "a2", upperBound = Just "c1"}
+      let cfg = defaultIterConfig {lowerBound = Just "a2", upperBound = Just "c1"}
       withIterConfig db Nothing cfg $ \itr -> do
         map fst <$> forwards itr `shouldReturn` ["a2", "b1", "b2"]
         map fst <$> backwards itr `shouldReturn` ["b2", "b1", "a2"]
       -- two bounds that are the same key leave nothing between them
-      withIterConfig db Nothing def {lowerBound = Just "b1", upperBound = Just "b1"} $ \itr -> do
+      withIterConfig db Nothing defaultIterConfig {lowerBound = Just "b1", upperBound = Just "b1"} $ \itr -> do
         forwards itr `shouldReturn` []
         backwards itr `shouldReturn` []
     it "returns nothing below an empty upper bound" $ \db -> do
       fill db
-      withIterConfig db Nothing def {upperBound = Just ""} $ \itr ->
+      withIterConfig db Nothing defaultIterConfig {upperBound = Just ""} $ \itr ->
         forwards itr `shouldReturn` []
     it "keeps bounds with bytes that C takes for the end of a string" $ \db -> do
       let ks = ["k\0a", "k\0b", "k\0c"]
       forM_ ks $ \k -> put db k k
-      withIterConfig db Nothing def {upperBound = Just "k\0c"} $ \itr ->
+      withIterConfig db Nothing defaultIterConfig {upperBound = Just "k\0c"} $ \itr ->
         map fst <$> forwards itr `shouldReturn` ["k\0a", "k\0b"]
     it "stays within its column family" $ \db -> do
       cf <- firstFamily db
       fill db
       putCF db cf "b3" "other"
-      withIterConfig db (Just cf) def {upperBound = Just "c"} $ \itr ->
+      withIterConfig db (Just cf) defaultIterConfig {upperBound = Just "c"} $ \itr ->
         forwards itr `shouldReturn` [("b3", "other")]
     it "reads from the snapshot of its database" $ \db -> do
       fill db
       withSnapshot db $ \snap -> do
         put db "b15" "late"
         delete db "b2"
-        let cfg = def {upperBound = prefixUpperBound "b"}
+        let cfg = defaultIterConfig {upperBound = prefixUpperBound "b"}
         withIterConfig snap Nothing cfg (from "b") `shouldReturn` ["b1", "b2"]
         withIterConfig db Nothing cfg (from "b") `shouldReturn` ["b1", "b15"]
     it "can be created and destroyed by hand" $ \db -> do
       fill db
-      (itr, destroyIt) <- createIteratorConfig db Nothing def {upperBound = Just "b"}
+      (itr, destroyIt) <- createIteratorConfig db Nothing defaultIterConfig {upperBound = Just "b"}
       from "a" itr `shouldReturn` ["a1", "a2"]
       destroyIt
     it "does not keep its bounds in memory that Haskell moves" $ \db -> do
@@ -524,7 +524,7 @@ plainSpec = do
       -- the bound is built at run time, used by many iterators, and the
       -- heap is churned between seeks
       forM_ [1 .. 50 :: Int] $ \n ->
-        withIterConfig db Nothing def {upperBound = Just (key (n * 10))} $ \itr -> do
+        withIterConfig db Nothing defaultIterConfig {upperBound = Just (key (n * 10))} $ \itr -> do
           let junk = sum (map BS.length [key j | j <- [1 .. 20000]])
           junk `shouldBe` 160000
           iterSeek itr (key 0)
@@ -537,7 +537,7 @@ plainSpec = do
       put db "c1" "v"
       write db (map (\k -> Put k "v") dead)
       write db (map Del dead)
-      let bounded = withIterConfig db Nothing def {upperBound = prefixUpperBound "a"} (from "a2")
+      let bounded = withIterConfig db Nothing defaultIterConfig {upperBound = prefixUpperBound "a"} (from "a2")
           unbounded = withIter db $ \itr -> iterSeek itr "a2" >> iterKey itr
       bounded `shouldReturn` []
       unbounded `shouldReturn` Just "c1"
@@ -624,7 +624,7 @@ chunkSpec = describe "Reading many entries in one call" $ do
       iterEntries itr 0 `shouldReturn` []
       iterEntries itr (-3) `shouldReturn` []
       iterEntriesBack itr minBound `shouldReturn` []
-      iterChunk itr def {chunkEntries = 0} `shouldReturn` ([], True)
+      iterChunk itr defaultChunkConfig {chunkEntries = 0} `shouldReturn` ([], True)
       iterKey itr `shouldReturn` Just "b1"
   it "stops at the first key outside the prefix, and stays on it" $ \db -> do
     fill db
@@ -647,7 +647,7 @@ chunkSpec = describe "Reading many entries in one call" $ do
   it "tells whether more entries follow" $ \db -> do
     fill db
     withIter db $ \itr -> do
-      let cfg = def {chunkPrefix = "a"}
+      let cfg = defaultChunkConfig {chunkPrefix = "a"}
       iterFirst itr
       iterChunk itr cfg {chunkEntries = 1} `shouldReturn` (same ["a1"], True)
       -- the limit is reached where the prefix ends: nothing follows
@@ -656,13 +656,13 @@ chunkSpec = describe "Reading many entries in one call" $ do
       iterChunk itr cfg `shouldReturn` ([], False)
       -- and where the data ends
       iterSeek itr "c1"
-      iterChunk itr def {chunkEntries = 1} `shouldReturn` (same ["c1"], False)
+      iterChunk itr defaultChunkConfig {chunkEntries = 1} `shouldReturn` (same ["c1"], False)
   it "stops before the limit of bytes" $ \db -> do
     forM_ wide $ uncurry (put db)
     withIter db $ \itr -> do
       let sizes bytes = do
             iterFirst itr
-            map length <$> chunksOf itr def {chunkBytes = bytes}
+            map length <$> chunksOf itr defaultChunkConfig {chunkBytes = bytes}
       -- two entries are 216 bytes
       sizes 250 `shouldReturn` [2, 2, 2, 2, 2]
       sizes 216 `shouldReturn` [2, 2, 2, 2, 2]
@@ -673,7 +673,7 @@ chunkSpec = describe "Reading many entries in one call" $ do
     forM_ wide $ uncurry (put db)
     withIter db $ \itr -> forM_ [0, 1, 107, -1, minBound] $ \bytes -> do
       iterFirst itr
-      chunks <- chunksOf itr def {chunkBytes = bytes}
+      chunks <- chunksOf itr defaultChunkConfig {chunkBytes = bytes}
       chunks `shouldBe` map (: []) wide
   it "gets past an entry larger than the limit of bytes" $ \db -> do
     -- three megabytes between small entries, with a limit of one
@@ -682,49 +682,49 @@ chunkSpec = describe "Reading many entries in one call" $ do
     forM_ entries $ uncurry (put db)
     withIter db $ \itr -> do
       iterFirst itr
-      chunks <- chunksOf itr def
+      chunks <- chunksOf itr defaultChunkConfig
       map (map fst) chunks `shouldBe` [["a"], ["b"], ["c", "d"]]
       concat chunks `shouldBe` entries
       iterLast itr
-      back <- chunksOf itr def {chunkBackwards = True}
+      back <- chunksOf itr defaultChunkConfig {chunkBackwards = True}
       map (map fst) back `shouldBe` [["d", "c"], ["b"], ["a"]]
   it "reads across many chunks what single steps read" $ \db -> do
     let entries = [(key i, C.pack (show i)) | i <- [0 .. 9999]]
     write db (map (uncurry Put) entries)
     withIter db $ \itr -> forM_ [1, 7, 256, 10000, 20000] $ \n -> do
       iterFirst itr
-      chunks <- chunksOf itr def {chunkEntries = n}
+      chunks <- chunksOf itr defaultChunkConfig {chunkEntries = n}
       concat chunks `shouldBe` entries
       map length (init chunks) `shouldSatisfy` all (== n)
       iterLast itr
-      back <- chunksOf itr def {chunkEntries = n, chunkBackwards = True}
+      back <- chunksOf itr defaultChunkConfig {chunkEntries = n, chunkBackwards = True}
       concat back `shouldBe` reverse entries
   it "stops at the bounds of the iterator" $ \db -> do
     fill db
-    withIterConfig db Nothing def {lowerBound = Just "a2", upperBound = Just "b2"} $ \itr -> do
+    withIterConfig db Nothing defaultIterConfig {lowerBound = Just "a2", upperBound = Just "b2"} $ \itr -> do
       iterFirst itr
-      iterChunk itr def `shouldReturn` (same ["a2", "b1"], False)
+      iterChunk itr defaultChunkConfig `shouldReturn` (same ["a2", "b1"], False)
       iterValid itr `shouldReturn` False
       iterLast itr
-      iterChunk itr def {chunkBackwards = True} `shouldReturn` (same ["b1", "a2"], False)
+      iterChunk itr defaultChunkConfig {chunkBackwards = True} `shouldReturn` (same ["b1", "a2"], False)
       iterValid itr `shouldReturn` False
   it "returns nothing where there is nothing" $ \db -> do
     withIter db $ \itr -> do
       iterFirst itr
-      iterChunk itr def `shouldReturn` ([], False)
+      iterChunk itr defaultChunkConfig `shouldReturn` ([], False)
       iterEntries itr 10 `shouldReturn` []
     fill db
     withIter db $ \itr -> do
       -- not sent anywhere yet
-      iterChunk itr def `shouldReturn` ([], False)
+      iterChunk itr defaultChunkConfig `shouldReturn` ([], False)
       -- a prefix that no key has
       iterSeek itr "b3"
-      iterChunk itr def {chunkPrefix = "b3"} `shouldReturn` ([], False)
+      iterChunk itr defaultChunkConfig {chunkPrefix = "b3"} `shouldReturn` ([], False)
       iterKey itr `shouldReturn` Just "c1"
       -- past the last key
       iterSeek itr "d"
-      iterChunk itr def `shouldReturn` ([], False)
-      iterChunk itr def {chunkBackwards = True} `shouldReturn` ([], False)
+      iterChunk itr defaultChunkConfig `shouldReturn` ([], False)
+      iterChunk itr defaultChunkConfig {chunkBackwards = True} `shouldReturn` ([], False)
   it "keeps bytes that C takes for the end of a string, and empty keys and values" $ \db -> do
     let entries = [("", "empty key"), ("\0", ""), ("\0\0a", "\0b\0"), ("\0\255", "\255\0")]
     forM_ entries $ uncurry (put db)
@@ -747,7 +747,7 @@ chunkSpec = describe "Reading many entries in one call" $ do
     results <- forConcurrently [1 .. 16 :: Int] $ \n ->
       withIter db $ \itr -> do
         iterFirst itr
-        concat <$> chunksOf itr def {chunkEntries = n * 10}
+        concat <$> chunksOf itr defaultChunkConfig {chunkEntries = n * 10}
     forM_ results (`shouldBe` entries)
 
 -- | An iterator that meets a block it cannot read is no longer valid, which
@@ -774,7 +774,7 @@ chunkErrorSpec = describe "Reading many entries from a damaged file" $ do
         iterValid itr `shouldReturn` False
         iterGetError itr >>= (`shouldSatisfy` isJust)
         iterFirst itr
-        iterChunk itr def `shouldThrow` anyIOException
+        iterChunk itr defaultChunkConfig `shouldThrow` anyIOException
         iterFirst itr
         iterEntries itr 10 `shouldThrow` anyIOException
 
@@ -1279,7 +1279,7 @@ openingSpec :: Spec
 openingSpec = describe "Opening" $ do
   it "throws if the database is missing and may not be created" $
     withTempPath $ \path ->
-      withDB path def (\_ -> return ()) `shouldThrow` anyIOException
+      withDB path defaultConfig (\_ -> return ()) `shouldThrow` anyIOException
   it "throws if the database exists and must not" $
     withTempPath $ \path -> do
       withDB path plain $ \_ -> return ()
@@ -1361,7 +1361,7 @@ tuningSpec = describe "Tuning" $ do
   it "builds Bloom filters for a family that asks for one, and only for it" $
     withTempPath $ \path -> do
       let open = plain {createMissingColumnFamilies = True}
-          families = [("with", def {bloomFilter = True}), ("without", def)]
+          families = [("with", defaultConfig {bloomFilter = True}), ("without", defaultConfig)]
           tableProps = PropertyName "rocksdb.aggregated-table-properties"
           -- bytes of filter blocks in the table files of a family
           filters d cf =
@@ -1529,7 +1529,7 @@ genBounds = do
   b <- genKey
   lower <- elements [Nothing, Just (min a b)]
   upper <- elements [Nothing, Just (max a b)]
-  return def {lowerBound = lower, upperBound = upper}
+  return defaultIterConfig {lowerBound = lower, upperBound = upper}
 
 genOps :: Gen [Op]
 genOps = listOf $ frequency [(3, Set <$> genKey <*> genValue), (1, Unset <$> genKey)]

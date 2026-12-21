@@ -1,3 +1,12 @@
+## 3.0.0 - 2026-12-21
+
+### Changed
+
+- The `data-default` dependency is gone, and with it the `Default` instances
+  of `Config`, `IterConfig` and `ChunkConfig`. Use the plain values
+  `defaultConfig`, `defaultIterConfig` and `defaultChunkConfig` where you
+  wrote `def`; they have the same fields.
+
 ## 2.9.0 - 2026-12-15
 
 ### Added

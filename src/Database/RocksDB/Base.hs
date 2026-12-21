@@ -43,6 +43,7 @@ module Database.RocksDB.Base
 
     -- * Options
     Config (..),
+    defaultConfig,
     MergeOperator (..),
     FullMerge,
     PartialMerge,

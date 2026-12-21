@@ -1,5 +1,5 @@
 name: rocksdb-haskell-jprupp
-version: 2.9.0
+version: 3.0.0
 synopsis: Haskell bindings for RocksDB
 description: See README at <https://github.com/jprupp/rocksdb-haskell#readme>
 maintainer: JP Rupp <jprupp@protonmail.ch>
@@ -20,7 +20,6 @@ ghc-options:
 dependencies:
   - base >= 4.14 && < 5
   - bytestring < 0.13
-  - data-default < 0.9
   - directory < 1.4
 
 library:
