@@ -90,11 +90,16 @@ module Database.RocksDB.Base
     compactRange,
     flush,
 
+    -- * Counting the work of a read
+    PerfCounts (..),
+    withPerfCounts,
+
     -- * Iteration
     module Database.RocksDB.Iterator,
   )
 where
 
+import Control.Concurrent (runInBoundThread)
 import Control.Exception
 import Control.Monad (foldM_, forM, forM_, when)
 import Data.ByteString (ByteString)
@@ -104,7 +109,7 @@ import qualified Data.ByteString.Internal as BI
 import qualified Data.ByteString.Unsafe as BU
 import Data.Int
 import Data.Maybe (fromMaybe)
-import Data.Word (Word32, Word8)
+import Data.Word (Word32, Word64, Word8)
 import Database.RocksDB.C
 import Database.RocksDB.Internal
 import Database.RocksDB.Iterator
@@ -1053,3 +1058,35 @@ ingestCommon DB {rocksDB = db_ptr} mcf move paths =
         throwIfErr "ingest" $ case mcf of
           Nothing -> c_rocksdb_ingest_external_file db_ptr list (intToCSize count) opts
           Just cf -> c_rocksdb_ingest_external_file_cf db_ptr cf list (intToCSize count) opts
+
+-- | What RocksDB counted while an action ran. See 'withPerfCounts'.
+data PerfCounts = PerfCounts
+  { -- | Internal keys an iterator stepped over, deletion markers included.
+    keysSkipped :: !Word64,
+    -- | Deletion markers (tombstones) an iterator stepped over. A scan that
+    -- has to read many of them is slow, however few keys it returns.
+    deletesSkipped :: !Word64
+  }
+  deriving (Eq, Show)
+
+-- | Run an action and count the keys and deletion markers that RocksDB's
+-- iterators stepped over in it. It turns a claim such as \"the upper bound
+-- keeps the scan from reading the deleted keys beyond it\" into a number a
+-- test can check, with no clock.
+--
+-- RocksDB keeps these counters per __OS thread__, so the action runs in a
+-- bound thread ('runInBoundThread', which needs the threaded runtime): all its
+-- foreign calls then run on one OS thread, which is the one counted. Work the
+-- action hands to other Haskell threads is not counted. The counters are
+-- switched on for the thread while the action runs and off after it, whatever
+-- level they had before.
+withPerfCounts :: IO a -> IO (a, PerfCounts)
+withPerfCounts action = runInBoundThread $
+  bracket c_rocksdb_perfcontext_create c_rocksdb_perfcontext_destroy $ \ctx ->
+    bracket_ (c_rocksdb_set_perf_level 2) (c_rocksdb_set_perf_level 1) $ do
+      c_rocksdb_perfcontext_reset ctx
+      r <- action
+      -- metric numbers of the enum in rocksdb/c.h
+      keys <- c_rocksdb_perfcontext_metric ctx 10
+      deletes <- c_rocksdb_perfcontext_metric ctx 11
+      return (r, PerfCounts keys deletes)

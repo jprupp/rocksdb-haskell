@@ -167,6 +167,12 @@ module Database.RocksDB.C
     c_rocksdb_writeoptions_create,
     c_rocksdb_writeoptions_destroy,
     c_rocksdb_free,
+    PerfContext,
+    c_rocksdb_set_perf_level,
+    c_rocksdb_perfcontext_create,
+    c_rocksdb_perfcontext_reset,
+    c_rocksdb_perfcontext_metric,
+    c_rocksdb_perfcontext_destroy,
 
     -- * Table files written apart and ingested
     SstFileWriter,
@@ -1044,6 +1050,37 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writeoptions_destroy"
 -- | Binding to @rocksdb_free@.
 foreign import ccall safe "rocksdb/c.h rocksdb_free"
   c_rocksdb_free :: CString -> IO ()
+
+--
+-- Perf context
+--
+
+data LPerfContext
+
+-- | Handle of a @rocksdb_perfcontext_t@: the counters of one OS thread.
+type PerfContext = Ptr LPerfContext
+
+-- | Binding to @rocksdb_set_perf_level@ (@int@). Acts on the calling OS
+-- thread. 1 is disabled, 2 counts without timing.
+foreign import ccall safe "rocksdb/c.h rocksdb_set_perf_level"
+  c_rocksdb_set_perf_level :: CInt -> IO ()
+
+-- | Binding to @rocksdb_perfcontext_create@.
+foreign import ccall safe "rocksdb/c.h rocksdb_perfcontext_create"
+  c_rocksdb_perfcontext_create :: IO PerfContext
+
+-- | Binding to @rocksdb_perfcontext_reset@. Zeroes the counters of the
+-- calling OS thread.
+foreign import ccall safe "rocksdb/c.h rocksdb_perfcontext_reset"
+  c_rocksdb_perfcontext_reset :: PerfContext -> IO ()
+
+-- | Binding to @rocksdb_perfcontext_metric@ (@uint64_t@, metric as @int@).
+foreign import ccall safe "rocksdb/c.h rocksdb_perfcontext_metric"
+  c_rocksdb_perfcontext_metric :: PerfContext -> CInt -> IO Word64
+
+-- | Binding to @rocksdb_perfcontext_destroy@.
+foreign import ccall safe "rocksdb/c.h rocksdb_perfcontext_destroy"
+  c_rocksdb_perfcontext_destroy :: PerfContext -> IO ()
 
 --
 -- Table files written apart and ingested

@@ -1,3 +1,12 @@
+## Unreleased
+
+### Added
+
+- `withPerfCounts` and `PerfCounts`: run an action and count the keys and
+  deletion markers (tombstones) that RocksDB's iterators stepped over in it,
+  through RocksDB's per-thread perf context. The `c_rocksdb_perfcontext_*`
+  and `c_rocksdb_set_perf_level` bindings are in `Database.RocksDB.C`.
+
 ## 3.0.0 - 2026-12-21
 
 ### Changed

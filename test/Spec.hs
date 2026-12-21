@@ -46,7 +46,6 @@ import Data.Word (Word64, Word8)
 import Database.RocksDB
 import Foreign.Marshal.Utils (copyBytes)
 import Foreign.Ptr (FunPtr, Ptr, castPtr, plusPtr)
-import GHC.Clock (getMonotonicTime)
 import System.Directory (listDirectory)
 import System.FilePath ((</>))
 import System.IO (IOMode (ReadWriteMode), SeekMode (AbsoluteSeek), hSeek, withBinaryFile)
@@ -158,14 +157,6 @@ backwards itr = do
   entries <- scan iterPrev itr
   iterGetError itr `shouldReturn` Nothing
   return entries
-
--- | The time that so many runs of an action take, in seconds.
-timed :: Int -> IO a -> IO Double
-timed n action = do
-  t0 <- getMonotonicTime
-  replicateM_ n action
-  t1 <- getMonotonicTime
-  return (t1 - t0)
 
 -- | Whether a property value is a number greater than zero.
 positive :: Maybe ByteString -> Bool
@@ -529,7 +520,7 @@ plainSpec = do
           junk `shouldBe` 160000
           iterSeek itr (key 0)
           length <$> scan iterNext itr `shouldReturn` n * 10
-    it "does not step over deleted keys past its upper bound" $ \db -> do
+    it "stops at its upper bound, with deleted keys beyond it" $ \db -> do
       -- keys of "b" that are all deleted, between two keys that live: an
       -- unbounded scan of "a" reads every marker to find "c"
       let dead = [C.pack (printf "b%06d" i) | i <- [1 .. 20000 :: Int]]
@@ -539,13 +530,16 @@ plainSpec = do
       write db (map Del dead)
       let bounded = withIterConfig db Nothing defaultIterConfig {upperBound = prefixUpperBound "a"} (from "a2")
           unbounded = withIter db $ \itr -> iterSeek itr "a2" >> iterKey itr
-      bounded `shouldReturn` []
-      unbounded `shouldReturn` Just "c1"
-      slow <- timed 20 unbounded
-      fast <- timed 20 bounded
-      -- measured at 2,600 microseconds against 2.5; ten times leaves room
-      -- for a busy machine
-      (fast * 10 < slow) `shouldBe` True
+      (b, bc) <- withPerfCounts bounded
+      (u, uc) <- withPerfCounts unbounded
+      -- the unbounded scan steps over every marker (20,000 measured); the
+      -- bound ends the other at once (0 measured). 100 is half a percent of
+      -- the markers: far from both, and no more than a RocksDB that peeks
+      -- past the bound by a few entries would read
+      deletesSkipped uc `shouldSatisfy` (>= 20000)
+      deletesSkipped bc `shouldSatisfy` (< 100)
+      b `shouldBe` []
+      u `shouldBe` Just "c1"
 
   describe "Snapshots" $ do
     it "hides later writes and deletes from every kind of read" $ \db -> do
