@@ -6,6 +6,21 @@
   deletion markers (tombstones) that RocksDB's iterators stepped over in it,
   through RocksDB's per-thread perf context. The `c_rocksdb_perfcontext_*`
   and `c_rocksdb_set_perf_level` bindings are in `Database.RocksDB.C`.
+- `multiGetPartsCF db cf len [(key, offset)]`: read at most `len` bytes from
+  `offset` of the value of each of many keys of a column family, in one call
+  to RocksDB's batched multi-get. Only the bytes asked for are copied, from
+  where RocksDB holds the value.
+
+### Changed
+
+- `multiGetCF` copies the values, once, into one buffer: no copy into
+  `malloc` for each value, no finalizer and no foreign call for each key.
+- `blockCacheSize` makes a HyperClockCache, which sizes its table by itself
+  and takes no lock on a lookup, where it made an LRU cache whose every read
+  took a mutex and moved the block in a list.
+- The reads, iterators, write batches and options call RocksDB through unsafe
+  foreign calls.
+- The `base` bound is `>= 4.18`.
 
 ## 3.0.0 - 2026-12-21
 
