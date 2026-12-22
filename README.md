@@ -464,7 +464,7 @@ family fields of the database's own `Config` are for its default column family.
 | `createMissingColumnFamilies` | database      | create column families given to `withDBCF` that are missing      |
 | `maxFiles`                    | database      | maximum number of open files (default unlimited)                 |
 | `dbWriteBufferSize`           | database      | bytes of all memtables together (default unlimited)              |
-| `blockCacheSize`              | database      | bytes of an LRU block cache shared by all column families        |
+| `blockCacheSize`              | database      | bytes of a block cache (HyperClockCache) shared by all column families |
 | `maxTotalWalSize`             | database      | bytes of write-ahead log that trigger flushes                    |
 | `maxBackgroundJobs`           | database      | threads for flushes and compactions together (RocksDB default 2) |
 | `writeBufferSize`             | column family | bytes per memtable (RocksDB default 64 MiB)                      |

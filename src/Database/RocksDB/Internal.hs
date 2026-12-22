@@ -113,8 +113,9 @@ data Config = Config
     -- families (RocksDB default unlimited); database-wide,
     -- ignored in column family configs
     dbWriteBufferSize :: !(Maybe Int),
-    -- | bytes of a least-recently-used block cache shared
-    -- by the database and all its column families
+    -- | bytes of a block cache shared by the database and
+    -- all its column families, a HyperClockCache, whose
+    -- lookups take no lock
     -- ('Nothing': RocksDB gives each column family its
     -- own default cache);
     -- database-wide, ignored in column family configs
@@ -384,7 +385,7 @@ withBlockCache :: Config -> (Maybe Cache -> IO a) -> IO a
 withBlockCache Config {blockCacheSize = Nothing} f = f Nothing
 withBlockCache Config {blockCacheSize = Just n} f =
   bracket
-    (c_rocksdb_cache_create_lru (intToCSize n))
+    (c_rocksdb_cache_create_hyper_clock (intToCSize n) 0)
     c_rocksdb_cache_destroy
     (f . Just)
 

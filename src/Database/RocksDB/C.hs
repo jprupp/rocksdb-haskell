@@ -155,6 +155,7 @@ module Database.RocksDB.C
     c_rocksdb_block_based_options_set_metadata_block_size,
     c_rocksdb_block_based_options_set_pin_top_level_index_and_filter,
     c_rocksdb_cache_create_lru,
+    c_rocksdb_cache_create_hyper_clock,
     c_rocksdb_cache_destroy,
     c_rocksdb_slicetransform_create_fixed_prefix,
     c_rocksdb_filterpolicy_create_bloom_full,
@@ -996,6 +997,12 @@ foreign import ccall safe "rocksdb/c.h rocksdb_options_set_block_based_table_fac
 -- | Binding to @rocksdb_cache_create_lru@.
 foreign import ccall safe "rocksdb/c.h rocksdb_cache_create_lru"
   c_rocksdb_cache_create_lru :: CSize -> IO Cache
+
+-- | Binding to @rocksdb_cache_create_hyper_clock@: a cache of this many
+-- bytes whose lookups take no lock, for entries of this size (zero: a table
+-- that grows by itself).
+foreign import ccall safe "rocksdb/c.h rocksdb_cache_create_hyper_clock"
+  c_rocksdb_cache_create_hyper_clock :: CSize -> CSize -> IO Cache
 
 -- | Binding to @rocksdb_cache_destroy@.
 foreign import ccall safe "rocksdb/c.h rocksdb_cache_destroy"
