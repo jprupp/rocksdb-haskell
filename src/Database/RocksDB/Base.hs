@@ -62,6 +62,7 @@ module Database.RocksDB.Base
     getCF,
     multiGet,
     multiGetCF,
+    multiGetPartsCF,
     withSnapshot,
     createSnapshot,
     releaseSnapshot,
@@ -595,6 +596,52 @@ multiGetCommon DB {rocksDB = db_ptr, readOpts = read_opts} mcf keys =
               case [m | Just m <- msgs] of
                 m : _ -> throwIO $ userError $ "multi_get: " ++ m
                 [] -> return res
+
+-- | Read a part of the value of each of many keys of a column family: at
+-- most so many bytes, from an offset in the value that is given with each
+-- key. The result for a key is what @BS.take len . BS.drop offset@ gives
+-- of its value, and 'Nothing' if the key is not found, in the order of the
+-- keys.
+--
+-- 'multiGetCF' copies every value whole, twice. This copies only the parts,
+-- from where RocksDB holds the values: for a few bytes of each of many
+-- large values, such as one entry of a table kept as a value, it is the
+-- cheaper read. A key that is the same as the one before it is looked up
+-- once. Throws an 'IOError' if any of the lookups fails.
+multiGetPartsCF :: DB -> ColumnFamily -> Int -> [(ByteString, Int)] -> IO [Maybe ByteString]
+multiGetPartsCF _ _ _ [] = return []
+multiGetPartsCF DB {rocksDB = db_ptr, readOpts = read_opts} cf len asked
+  | len < 0 || any ((< 0) . snd) asked = throwIO $ userError "multi_get_parts: a negative length or offset"
+  | otherwise =
+      withMany BU.unsafeUseAsCStringLen (map fst asked) $ \kls ->
+        withArrayLen (map fst kls) $ \n key_ptrs ->
+          withArray (map (intToCSize . snd) kls) $ \key_lens ->
+            withArray (map (intToCSize . snd) asked) $ \offsets ->
+              allocaArray n $ \part_lens ->
+                allocaArray n $ \found -> do
+                  parts <- BI.mallocByteString (n * len)
+                  rc <- withForeignPtr parts $ \parts_ptr ->
+                    throwIfErr "multi_get_parts" $
+                      c_rocksdb_haskell_multi_get_parts_cf
+                        db_ptr
+                        read_opts
+                        cf
+                        (intToCSize n)
+                        (castPtr key_ptrs)
+                        key_lens
+                        offsets
+                        (intToCSize len)
+                        (castPtr parts_ptr)
+                        part_lens
+                        found
+                  when (rc /= 0) $ throwIO $ userError "multi_get_parts: out of memory"
+                  lens <- peekArray n part_lens
+                  founds <- peekArray n found
+                  -- every part is a slice of the one buffer
+                  return
+                    [ if f == 0 then Nothing else Just (BS.take (cSizeToInt l) (BS.drop (i * len) (BI.BS parts (n * len))))
+                    | (i, l, f) <- zip3 [0 ..] lens founds
+                    ]
 
 -- | Delete a key from the default column family. Deleting a key that does not
 -- exist is not an error. Throws an 'IOError' on failure.

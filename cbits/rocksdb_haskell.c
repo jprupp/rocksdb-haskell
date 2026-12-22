@@ -377,3 +377,86 @@ int rocksdb_haskell_options_set_merge_operator(
     rocksdb_options_set_merge_operator(options, merge_operator);
     return ROCKSDB_HASKELL_OK;
 }
+
+int rocksdb_haskell_multi_get_parts_cf(
+    rocksdb_t *db,
+    const rocksdb_readoptions_t *options,
+    rocksdb_column_family_handle_t *family,
+    size_t count,
+    const char *const *keys,
+    const size_t *key_lens,
+    const size_t *offsets,
+    size_t part_len,
+    char *parts,
+    size_t *part_lens,
+    unsigned char *found,
+    char **errptr)
+{
+    if (count == 0)
+        return ROCKSDB_HASKELL_OK;
+
+    /* the keys to look up, each once where it repeats the one before it,
+     * and for every key asked the place of its lookup among them */
+    const char **distinct = malloc(count * sizeof *distinct);
+    size_t *distinct_lens = malloc(count * sizeof *distinct_lens);
+    size_t *lookup = malloc(count * sizeof *lookup);
+    rocksdb_pinnableslice_t **values = calloc(count, sizeof *values);
+    char **errs = calloc(count, sizeof *errs);
+    if (!distinct || !distinct_lens || !lookup || !values || !errs) {
+        free(distinct);
+        free(distinct_lens);
+        free(lookup);
+        free(values);
+        free(errs);
+        return ROCKSDB_HASKELL_NO_MEMORY;
+    }
+
+    size_t lookups = 0;
+    for (size_t i = 0; i < count; i++) {
+        int repeats = i > 0 && key_lens[i] == key_lens[i - 1] &&
+                      memcmp(keys[i], keys[i - 1], key_lens[i]) == 0;
+        if (!repeats) {
+            distinct[lookups] = keys[i];
+            distinct_lens[lookups] = key_lens[i];
+            lookups++;
+        }
+        lookup[i] = lookups - 1;
+    }
+
+    rocksdb_batched_multi_get_cf(db, options, family, lookups, distinct,
+                                 distinct_lens, values, errs, 0);
+
+    for (size_t i = 0; i < count; i++) {
+        const rocksdb_pinnableslice_t *value = values[lookup[i]];
+        size_t value_len = 0;
+        const char *bytes =
+            value ? rocksdb_pinnableslice_value(value, &value_len) : NULL;
+        size_t len = 0;
+        if (bytes && offsets[i] < value_len) {
+            len = value_len - offsets[i];
+            if (len > part_len)
+                len = part_len;
+            memcpy(parts + i * part_len, bytes + offsets[i], len);
+        }
+        found[i] = bytes != NULL;
+        part_lens[i] = len;
+    }
+
+    for (size_t i = 0; i < lookups; i++) {
+        if (values[i])
+            rocksdb_pinnableslice_destroy(values[i]);
+        if (errs[i]) {
+            if (*errptr)
+                free(errs[i]);
+            else
+                *errptr = errs[i];
+        }
+    }
+
+    free(distinct);
+    free(distinct_lens);
+    free(lookup);
+    free(values);
+    free(errs);
+    return ROCKSDB_HASKELL_OK;
+}

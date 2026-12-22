@@ -17,7 +17,8 @@
 
 /* Results of the functions below. */
 #define ROCKSDB_HASKELL_OK 0
-/* of rocksdb_haskell_iter_chunk and rocksdb_haskell_options_set_merge_operator */
+/* of rocksdb_haskell_iter_chunk, rocksdb_haskell_multi_get_parts_cf and
+ * rocksdb_haskell_options_set_merge_operator */
 #define ROCKSDB_HASKELL_NO_MEMORY 1
 /* of rocksdb_haskell_writebatch_add_packed */
 #define ROCKSDB_HASKELL_MALFORMED 2
@@ -78,6 +79,49 @@ int rocksdb_haskell_iter_chunk(
     char **buffer,
     size_t *count,
     unsigned char *more,
+    char **errptr);
+
+/*
+ * Read a part of the value of each of many keys of one column family.
+ *
+ * Why: rocksdb_multi_get_cf copies every value twice on its way out, and
+ * the caller owns and frees each copy. A program that wants 32 bytes of a
+ * value of 8 KB, for each of a hundred keys, pays for 1.6 MB of copies.
+ * This function looks the keys up together and copies out only the part
+ * asked of each value, from where RocksDB holds it.
+ *
+ * "keys" and "key_lens" hold "count" keys, and "offsets" where the part
+ * of each value starts. The part of value i is at most "part_len" bytes:
+ * it is copied to "parts + i * part_len", and its length stored in
+ * "part_lens[i]": less than "part_len" where the value ends early, zero
+ * where it ends at or before the offset. "found[i]" is 1 if the key has
+ * a value and 0 if not. "parts" holds "count * part_len" bytes, and
+ * "part_lens" and "found" hold "count" entries.
+ *
+ * A key that is the same as the one before it is not looked up again, so
+ * several parts of one value cost one lookup when they are asked one
+ * after another.
+ *
+ * The first error of a lookup is stored in "*errptr", a message that the
+ * caller frees, and what the arrays hold is then not to be used. "*errptr"
+ * must be NULL on entry.
+ *
+ * The result is ROCKSDB_HASKELL_NO_MEMORY if there was no memory for the
+ * lookups, with nothing read, and ROCKSDB_HASKELL_OK otherwise, also when
+ * "*errptr" is set.
+ */
+int rocksdb_haskell_multi_get_parts_cf(
+    rocksdb_t *db,
+    const rocksdb_readoptions_t *options,
+    rocksdb_column_family_handle_t *family,
+    size_t count,
+    const char *const *keys,
+    const size_t *key_lens,
+    const size_t *offsets,
+    size_t part_len,
+    char *parts,
+    size_t *part_lens,
+    unsigned char *found,
     char **errptr);
 
 /* The operation of a record of rocksdb_haskell_writebatch_add_packed. */

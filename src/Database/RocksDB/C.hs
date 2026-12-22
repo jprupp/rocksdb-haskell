@@ -109,6 +109,7 @@ module Database.RocksDB.C
     c_rocksdb_iter_value,
     c_rocksdb_iter_get_error,
     c_rocksdb_haskell_iter_chunk,
+    c_rocksdb_haskell_multi_get_parts_cf,
     c_rocksdb_writebatch_create,
     c_rocksdb_writebatch_destroy,
     c_rocksdb_writebatch_put,
@@ -194,6 +195,7 @@ module Database.RocksDB.C
 where
 
 import Foreign
+import Foreign.C.ConstPtr (ConstPtr)
 import Foreign.C.String
 import Foreign.C.Types
 
@@ -468,6 +470,39 @@ foreign import ccall unsafe "rocksdb/c.h rocksdb_multi_get_cf"
     Ptr CSize ->
     ErrPtr ->
     IO ()
+
+-- | Binding to @rocksdb_haskell_multi_get_parts_cf@, which is not part of
+-- RocksDB: it is this package's own, in @cbits\/rocksdb_haskell.c@, and its
+-- header says what it promises. It reads a part of the value of each of
+-- many keys of one column family, without the copies of whole values that
+-- @rocksdb_multi_get_cf@ makes.
+--
+-- The arguments are the database, the read options, the column family, the
+-- number of keys, the keys, their lengths, the offset of the part in each
+-- value, the length of a part, and where to store the parts, their lengths,
+-- whether each key was found, and an error. The result is not zero if there
+-- was no memory for the lookups.
+--
+-- An unsafe call, as the other reads are.
+--
+-- It is imported with @capi@ so that the C compiler checks the types below
+-- against the prototype in the header: the keys are a @ConstPtr@ for that
+-- check, as the header has them.
+foreign import capi unsafe "rocksdb_haskell.h rocksdb_haskell_multi_get_parts_cf"
+  c_rocksdb_haskell_multi_get_parts_cf ::
+    RocksDB ->
+    ReadOpts ->
+    ColumnFamily ->
+    CSize ->
+    Ptr (ConstPtr CChar) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    CSize ->
+    CString ->
+    Ptr CSize ->
+    Ptr CUChar ->
+    ErrPtr ->
+    IO CInt
 
 -- | Binding to @rocksdb_create_snapshot@.
 foreign import ccall unsafe "rocksdb/c.h rocksdb_create_snapshot"

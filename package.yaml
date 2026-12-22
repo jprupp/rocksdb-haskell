@@ -18,7 +18,7 @@ ghc-options:
   - -Wcompat
 
 dependencies:
-  - base >= 4.14 && < 5
+  - base >= 4.18 && < 5
   - bytestring < 0.13
   - directory < 1.4
 
