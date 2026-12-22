@@ -407,7 +407,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_write"
 -- Stores the length of the array in *vallen.
 --
 -- Binding to @rocksdb_get@.
-foreign import ccall safe "rocksdb/c.h rocksdb_get"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_get"
   c_rocksdb_get ::
     RocksDB ->
     ReadOpts ->
@@ -419,7 +419,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_get"
     IO CString
 
 -- | Binding to @rocksdb_get_cf@.
-foreign import ccall safe "rocksdb/c.h rocksdb_get_cf"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_get_cf"
   c_rocksdb_get_cf ::
     RocksDB ->
     ReadOpts ->
@@ -432,7 +432,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_get_cf"
     IO CString
 
 -- | Binding to @rocksdb_multi_get@.
-foreign import ccall safe "rocksdb/c.h rocksdb_multi_get"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_multi_get"
   c_rocksdb_multi_get ::
     RocksDB ->
     ReadOpts ->
@@ -450,7 +450,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_multi_get"
     IO ()
 
 -- | Binding to @rocksdb_multi_get_cf@.
-foreign import ccall safe "rocksdb/c.h rocksdb_multi_get_cf"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_multi_get_cf"
   c_rocksdb_multi_get_cf ::
     RocksDB ->
     ReadOpts ->
@@ -470,11 +470,11 @@ foreign import ccall safe "rocksdb/c.h rocksdb_multi_get_cf"
     IO ()
 
 -- | Binding to @rocksdb_create_snapshot@.
-foreign import ccall safe "rocksdb/c.h rocksdb_create_snapshot"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_create_snapshot"
   c_rocksdb_create_snapshot :: RocksDB -> IO Snapshot
 
 -- | Binding to @rocksdb_release_snapshot@.
-foreign import ccall safe "rocksdb/c.h rocksdb_release_snapshot"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_release_snapshot"
   c_rocksdb_release_snapshot :: RocksDB -> Snapshot -> IO ()
 
 -- | Returns NULL if property name is unknown. Else returns a pointer to a
@@ -515,14 +515,14 @@ foreign import ccall safe "rocksdb/c.h rocksdb_approximate_sizes"
 --
 
 -- | Binding to @rocksdb_create_iterator@.
-foreign import ccall safe "rocksdb/c.h rocksdb_create_iterator"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_create_iterator"
   c_rocksdb_create_iterator ::
     RocksDB ->
     ReadOpts ->
     IO Iterator
 
 -- | Binding to @rocksdb_create_iterator_cf@.
-foreign import ccall safe "rocksdb/c.h rocksdb_create_iterator_cf"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_create_iterator_cf"
   c_rocksdb_create_iterator_cf ::
     RocksDB ->
     ReadOpts ->
@@ -530,7 +530,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_create_iterator_cf"
     IO Iterator
 
 -- | Binding to @rocksdb_iter_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_destroy"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_destroy"
   c_rocksdb_iter_destroy :: Iterator -> IO ()
 
 -- | Binding to @rocksdb_iter_valid@.
@@ -546,23 +546,23 @@ foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_valid"
   c_rocksdb_iter_valid :: Iterator -> IO CUChar
 
 -- | Binding to @rocksdb_iter_seek_to_first@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_seek_to_first"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_seek_to_first"
   c_rocksdb_iter_seek_to_first :: Iterator -> IO ()
 
 -- | Binding to @rocksdb_iter_seek_to_last@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_seek_to_last"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_seek_to_last"
   c_rocksdb_iter_seek_to_last :: Iterator -> IO ()
 
 -- | Binding to @rocksdb_iter_seek@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_seek"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_seek"
   c_rocksdb_iter_seek :: Iterator -> Key -> CSize -> IO ()
 
 -- | Binding to @rocksdb_iter_next@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_next"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_next"
   c_rocksdb_iter_next :: Iterator -> IO ()
 
 -- | Binding to @rocksdb_iter_prev@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_prev"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_prev"
   c_rocksdb_iter_prev :: Iterator -> IO ()
 
 -- | Binding to @rocksdb_iter_key@. Unsafe; see 'c_rocksdb_iter_valid'.
@@ -574,7 +574,7 @@ foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_value"
   c_rocksdb_iter_value :: Iterator -> Ptr CSize -> IO Val
 
 -- | Binding to @rocksdb_iter_get_error@.
-foreign import ccall safe "rocksdb/c.h rocksdb_iter_get_error"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_iter_get_error"
   c_rocksdb_iter_get_error :: Iterator -> ErrPtr -> IO ()
 
 -- | Binding to @rocksdb_haskell_iter_chunk@, which is not part of RocksDB: it
@@ -612,15 +612,15 @@ foreign import capi safe "rocksdb_haskell.h rocksdb_haskell_iter_chunk"
 --
 
 -- | Binding to @rocksdb_writebatch_create@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_create"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_create"
   c_rocksdb_writebatch_create :: IO WriteBatch
 
 -- | Binding to @rocksdb_writebatch_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_destroy"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_destroy"
   c_rocksdb_writebatch_destroy :: WriteBatch -> IO ()
 
 -- | Binding to @rocksdb_writebatch_put@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_put"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_put"
   c_rocksdb_writebatch_put ::
     WriteBatch ->
     Key ->
@@ -630,7 +630,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_put"
     IO ()
 
 -- | Binding to @rocksdb_writebatch_put_cf@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_put_cf"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_put_cf"
   c_rocksdb_writebatch_put_cf ::
     WriteBatch ->
     ColumnFamily ->
@@ -641,7 +641,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_put_cf"
     IO ()
 
 -- | Binding to @rocksdb_writebatch_delete@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_delete"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_delete"
   c_rocksdb_writebatch_delete ::
     WriteBatch ->
     Key ->
@@ -649,7 +649,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_delete"
     IO ()
 
 -- | Binding to @rocksdb_writebatch_delete_cf@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_delete_cf"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_delete_cf"
   c_rocksdb_writebatch_delete_cf ::
     WriteBatch ->
     ColumnFamily ->
@@ -658,7 +658,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_delete_cf"
     IO ()
 
 -- | Binding to @rocksdb_writebatch_merge@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_merge"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_merge"
   c_rocksdb_writebatch_merge ::
     WriteBatch ->
     Key ->
@@ -668,7 +668,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_merge"
     IO ()
 
 -- | Binding to @rocksdb_writebatch_merge_cf@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writebatch_merge_cf"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writebatch_merge_cf"
   c_rocksdb_writebatch_merge_cf ::
     WriteBatch ->
     ColumnFamily ->
@@ -999,15 +999,15 @@ foreign import capi safe "rocksdb/c.h rocksdb_filterpolicy_create_bloom_full"
 --
 
 -- | Binding to @rocksdb_readoptions_create@.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_create"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_create"
   c_rocksdb_readoptions_create :: IO ReadOpts
 
 -- | Binding to @rocksdb_readoptions_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_destroy"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_destroy"
   c_rocksdb_readoptions_destroy :: ReadOpts -> IO ()
 
 -- | Binding to @rocksdb_readoptions_set_snapshot@.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_snapshot"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_set_snapshot"
   c_rocksdb_readoptions_set_snapshot :: ReadOpts -> Snapshot -> IO ()
 
 -- | Binding to @rocksdb_readoptions_set_iterate_upper_bound@.
@@ -1015,20 +1015,20 @@ foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_snapshot"
 -- RocksDB does not copy the key: the read options, and every iterator made
 -- from them, keep the pointer. The memory has to stay as it is until the last
 -- of those iterators is destroyed.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_iterate_upper_bound"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_set_iterate_upper_bound"
   c_rocksdb_readoptions_set_iterate_upper_bound :: ReadOpts -> Key -> CSize -> IO ()
 
 -- | Binding to @rocksdb_readoptions_set_iterate_lower_bound@. The key is not
 -- copied; see 'c_rocksdb_readoptions_set_iterate_upper_bound'.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_iterate_lower_bound"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_set_iterate_lower_bound"
   c_rocksdb_readoptions_set_iterate_lower_bound :: ReadOpts -> Key -> CSize -> IO ()
 
 -- | Binding to @rocksdb_readoptions_set_prefix_same_as_start@.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_prefix_same_as_start"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_set_prefix_same_as_start"
   c_rocksdb_readoptions_set_prefix_same_as_start :: ReadOpts -> CUChar -> IO ()
 
 -- | Binding to @rocksdb_readoptions_set_total_order_seek@.
-foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_total_order_seek"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_readoptions_set_total_order_seek"
   c_rocksdb_readoptions_set_total_order_seek :: ReadOpts -> CUChar -> IO ()
 
 --
@@ -1036,11 +1036,11 @@ foreign import ccall safe "rocksdb/c.h rocksdb_readoptions_set_total_order_seek"
 --
 
 -- | Binding to @rocksdb_writeoptions_create@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writeoptions_create"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writeoptions_create"
   c_rocksdb_writeoptions_create :: IO WriteOpts
 
 -- | Binding to @rocksdb_writeoptions_destroy@.
-foreign import ccall safe "rocksdb/c.h rocksdb_writeoptions_destroy"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_writeoptions_destroy"
   c_rocksdb_writeoptions_destroy :: WriteOpts -> IO ()
 
 --
@@ -1048,7 +1048,7 @@ foreign import ccall safe "rocksdb/c.h rocksdb_writeoptions_destroy"
 --
 
 -- | Binding to @rocksdb_free@.
-foreign import ccall safe "rocksdb/c.h rocksdb_free"
+foreign import ccall unsafe "rocksdb/c.h rocksdb_free"
   c_rocksdb_free :: CString -> IO ()
 
 --
