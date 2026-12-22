@@ -110,6 +110,10 @@ module Database.RocksDB.C
     c_rocksdb_iter_get_error,
     c_rocksdb_haskell_iter_chunk,
     c_rocksdb_haskell_multi_get_parts_cf,
+    LValues,
+    c_rocksdb_haskell_multi_get_cf,
+    c_rocksdb_haskell_values_copy,
+    c_rocksdb_haskell_values_destroy,
     c_rocksdb_writebatch_create,
     c_rocksdb_writebatch_destroy,
     c_rocksdb_writebatch_put,
@@ -504,6 +508,38 @@ foreign import capi unsafe "rocksdb_haskell.h rocksdb_haskell_multi_get_parts_cf
     Ptr CUChar ->
     ErrPtr ->
     IO CInt
+
+-- | The values of a read of 'c_rocksdb_haskell_multi_get_cf', held until
+-- they are copied out.
+data LValues
+
+-- | Binding to @rocksdb_haskell_multi_get_cf@, this package's own, in
+-- @cbits\/rocksdb_haskell.c@: the values of many keys of one column
+-- family, held where RocksDB has them, with their lengths, whether each
+-- key was found, and the sum of the lengths. Null with no error if there
+-- was no memory; null with the error otherwise.
+foreign import capi unsafe "rocksdb_haskell.h rocksdb_haskell_multi_get_cf"
+  c_rocksdb_haskell_multi_get_cf ::
+    RocksDB ->
+    ReadOpts ->
+    ColumnFamily ->
+    CSize ->
+    Ptr (ConstPtr CChar) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    Ptr CUChar ->
+    Ptr CSize ->
+    ErrPtr ->
+    IO (Ptr LValues)
+
+-- | Binding to @rocksdb_haskell_values_copy@: the values found, one after
+-- another, to a buffer of their sum of lengths.
+foreign import capi unsafe "rocksdb_haskell.h rocksdb_haskell_values_copy"
+  c_rocksdb_haskell_values_copy :: Ptr LValues -> CString -> IO ()
+
+-- | Binding to @rocksdb_haskell_values_destroy@.
+foreign import capi unsafe "rocksdb_haskell.h rocksdb_haskell_values_destroy"
+  c_rocksdb_haskell_values_destroy :: Ptr LValues -> IO ()
 
 -- | Binding to @rocksdb_create_snapshot@.
 foreign import ccall unsafe "rocksdb/c.h rocksdb_create_snapshot"

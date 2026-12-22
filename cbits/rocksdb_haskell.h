@@ -124,6 +124,50 @@ int rocksdb_haskell_multi_get_parts_cf(
     unsigned char *found,
     char **errptr);
 
+/*
+ * The values of many keys of one column family, as RocksDB holds them,
+ * until they are copied out: rocksdb_haskell_multi_get_cf makes them,
+ * rocksdb_haskell_values_copy copies them, rocksdb_haskell_values_destroy
+ * lets them go.
+ */
+typedef struct rocksdb_haskell_values rocksdb_haskell_values_t;
+
+/*
+ * Read the values of many keys of one column family, together.
+ *
+ * Why: rocksdb_multi_get_cf copies every value twice on its way out, and
+ * the caller owns and frees each copy, one by one. This looks the keys up
+ * together and holds the values where RocksDB has them, so that the
+ * caller copies them all, once, into one buffer of its own.
+ *
+ * "keys" and "key_lens" hold "count" keys, "count" at least 1.
+ * "value_lens[i]" is the length of the value of key i, and "found[i]" 1 if
+ * the key has a value and 0 if not; "*total" is the sum of the lengths.
+ *
+ * The first error of a lookup is stored in "*errptr", a message that the
+ * caller frees, and the result is then NULL, with nothing to let go.
+ * "*errptr" must be NULL on entry. The result is NULL with "*errptr" NULL
+ * if there was no memory for the lookups.
+ */
+rocksdb_haskell_values_t *rocksdb_haskell_multi_get_cf(
+    rocksdb_t *db,
+    const rocksdb_readoptions_t *options,
+    rocksdb_column_family_handle_t *family,
+    size_t count,
+    const char *const *keys,
+    const size_t *key_lens,
+    size_t *value_lens,
+    unsigned char *found,
+    size_t *total,
+    char **errptr);
+
+/* Copy the values found, in the order of their keys, one after another,
+ * to "out", which holds the "*total" bytes that the read gave. */
+void rocksdb_haskell_values_copy(rocksdb_haskell_values_t *values, char *out);
+
+/* Let the values go. */
+void rocksdb_haskell_values_destroy(rocksdb_haskell_values_t *values);
+
 /* The operation of a record of rocksdb_haskell_writebatch_add_packed. */
 #define ROCKSDB_HASKELL_PUT 0
 #define ROCKSDB_HASKELL_DELETE 1

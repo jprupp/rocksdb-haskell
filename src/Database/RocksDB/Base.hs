@@ -543,7 +543,70 @@ multiGet db = multiGetCommon db Nothing
 
 -- | 'multiGet' on a column family.
 multiGetCF :: DB -> ColumnFamily -> [ByteString] -> IO [Maybe ByteString]
-multiGetCF db cf = multiGetCommon db (Just cf)
+multiGetCF _ _ [] = return []
+multiGetCF DB {rocksDB = db_ptr, readOpts = read_opts} cf keys =
+  allocaArray n $ \key_ptrs ->
+    allocaArray n $ \key_lens ->
+      allocaArray n $ \value_lens ->
+        allocaArray n $ \found ->
+          alloca $ \total_ptr ->
+            alloca $ \err_ptr -> do
+              -- the keys are passed where they are: they do not move, and
+              -- they are kept alive until the call has returned
+              let fill :: Int -> [ByteString] -> IO ()
+                  fill _ [] = return ()
+                  fill i (BI.BS key klen : more) = do
+                    pokeElemOff key_ptrs i (unsafeForeignPtrToPtr key)
+                    pokeElemOff key_lens i (intToCSize klen)
+                    fill (i + 1) more
+              fill 0 keys
+              poke err_ptr nullPtr
+              held <-
+                c_rocksdb_haskell_multi_get_cf
+                  db_ptr
+                  read_opts
+                  cf
+                  (intToCSize n)
+                  (castPtr key_ptrs)
+                  key_lens
+                  value_lens
+                  found
+                  total_ptr
+                  err_ptr
+              forM_ keys $ \(BI.BS key _) -> touchForeignPtr key
+              if held == nullPtr
+                then do
+                  e <- peek err_ptr
+                  if e == nullPtr
+                    then throwIO $ userError "multi_get: out of memory"
+                    else do
+                      m <- peekCString e
+                      free e
+                      throwIO $ userError $ "multi_get: " ++ m
+                else do
+                  total <- cSizeToInt <$> peek total_ptr
+                  -- every value is a slice of the one buffer
+                  buffer <-
+                    ( do
+                        b <- BI.mallocByteString total
+                        withForeignPtr b $ \p -> c_rocksdb_haskell_values_copy held (castPtr p)
+                        return b
+                    )
+                      `finally` c_rocksdb_haskell_values_destroy held
+                  let slices :: Int -> Int -> [Maybe ByteString] -> IO [Maybe ByteString]
+                      slices i end acc
+                        | i < 0 = return acc
+                        | otherwise = do
+                            there <- peekElemOff found i
+                            l <- cSizeToInt <$> peekElemOff value_lens i
+                            let start = end - l
+                                !value
+                                  | there == 0 = Nothing
+                                  | otherwise = Just (BI.BS (buffer `plusForeignPtr` start) l)
+                            slices (i - 1) start (value : acc)
+                  slices (n - 1) total []
+  where
+    n = length keys
 
 -- | Read many values from the default column family, or from a column family if
 -- one is given.

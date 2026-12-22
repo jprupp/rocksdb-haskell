@@ -460,3 +460,82 @@ int rocksdb_haskell_multi_get_parts_cf(
     free(errs);
     return ROCKSDB_HASKELL_OK;
 }
+
+struct rocksdb_haskell_values {
+    size_t count;
+    rocksdb_pinnableslice_t **values;
+};
+
+rocksdb_haskell_values_t *rocksdb_haskell_multi_get_cf(
+    rocksdb_t *db,
+    const rocksdb_readoptions_t *options,
+    rocksdb_column_family_handle_t *family,
+    size_t count,
+    const char *const *keys,
+    const size_t *key_lens,
+    size_t *value_lens,
+    unsigned char *found,
+    size_t *total,
+    char **errptr)
+{
+    rocksdb_haskell_values_t *held = malloc(sizeof *held);
+    rocksdb_pinnableslice_t **values = calloc(count, sizeof *values);
+    char **errs = calloc(count, sizeof *errs);
+    if (!held || !values || !errs) {
+        free(held);
+        free(values);
+        free(errs);
+        return NULL;
+    }
+
+    rocksdb_batched_multi_get_cf(db, options, family, count, keys, key_lens,
+                                 values, errs, 0);
+
+    size_t sum = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (errs[i]) {
+            if (*errptr)
+                free(errs[i]);
+            else
+                *errptr = errs[i];
+        }
+        size_t len = 0;
+        const char *bytes =
+            values[i] ? rocksdb_pinnableslice_value(values[i], &len) : NULL;
+        found[i] = bytes != NULL;
+        value_lens[i] = bytes ? len : 0;
+        sum += value_lens[i];
+    }
+    free(errs);
+    held->count = count;
+    held->values = values;
+    if (*errptr) {
+        rocksdb_haskell_values_destroy(held);
+        return NULL;
+    }
+    *total = sum;
+    return held;
+}
+
+void rocksdb_haskell_values_copy(rocksdb_haskell_values_t *held, char *out)
+{
+    for (size_t i = 0; i < held->count; i++) {
+        size_t len = 0;
+        const char *bytes = held->values[i]
+                                ? rocksdb_pinnableslice_value(held->values[i], &len)
+                                : NULL;
+        if (bytes && len > 0) {
+            memcpy(out, bytes, len);
+            out += len;
+        }
+    }
+}
+
+void rocksdb_haskell_values_destroy(rocksdb_haskell_values_t *held)
+{
+    for (size_t i = 0; i < held->count; i++)
+        if (held->values[i])
+            rocksdb_pinnableslice_destroy(held->values[i]);
+    free(held->values);
+    free(held);
+}
