@@ -1,3 +1,4 @@
+{-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE LambdaCase #-}
 
 -- |
@@ -116,6 +117,7 @@ import Database.RocksDB.Internal
 import Database.RocksDB.Iterator
 import Foreign.C.String
 import Foreign.ForeignPtr
+import Foreign.ForeignPtr.Unsafe (unsafeForeignPtrToPtr)
 import Foreign.Marshal.Alloc
 import Foreign.Marshal.Array
 import Foreign.Marshal.Utils (copyBytes, withMany)
@@ -611,37 +613,56 @@ multiGetCommon DB {rocksDB = db_ptr, readOpts = read_opts} mcf keys =
 multiGetPartsCF :: DB -> ColumnFamily -> Int -> [(ByteString, Int)] -> IO [Maybe ByteString]
 multiGetPartsCF _ _ _ [] = return []
 multiGetPartsCF DB {rocksDB = db_ptr, readOpts = read_opts} cf len asked
-  | len < 0 || any ((< 0) . snd) asked = throwIO $ userError "multi_get_parts: a negative length or offset"
+  | len < 0 = throwIO $ userError "multi_get_parts: a negative length"
   | otherwise =
-      withMany BU.unsafeUseAsCStringLen (map fst asked) $ \kls ->
-        withArrayLen (map fst kls) $ \n key_ptrs ->
-          withArray (map (intToCSize . snd) kls) $ \key_lens ->
-            withArray (map (intToCSize . snd) asked) $ \offsets ->
-              allocaArray n $ \part_lens ->
-                allocaArray n $ \found -> do
-                  parts <- BI.mallocByteString (n * len)
-                  rc <- withForeignPtr parts $ \parts_ptr ->
-                    throwIfErr "multi_get_parts" $
-                      c_rocksdb_haskell_multi_get_parts_cf
-                        db_ptr
-                        read_opts
-                        cf
-                        (intToCSize n)
-                        (castPtr key_ptrs)
-                        key_lens
-                        offsets
-                        (intToCSize len)
-                        (castPtr parts_ptr)
-                        part_lens
-                        found
-                  when (rc /= 0) $ throwIO $ userError "multi_get_parts: out of memory"
-                  lens <- peekArray n part_lens
-                  founds <- peekArray n found
-                  -- every part is a slice of the one buffer
-                  return
-                    [ if f == 0 then Nothing else Just (BS.take (cSizeToInt l) (BS.drop (i * len) (BI.BS parts (n * len))))
-                    | (i, l, f) <- zip3 [0 ..] lens founds
-                    ]
+      allocaArray n $ \key_ptrs ->
+        allocaArray n $ \key_lens ->
+          allocaArray n $ \offsets ->
+            allocaArray n $ \part_lens ->
+              allocaArray n $ \found -> do
+                -- the keys are passed where they are: they do not move, and
+                -- they are kept alive until the call has returned
+                let fill :: Int -> [(ByteString, Int)] -> IO ()
+                    fill _ [] = return ()
+                    fill i ((BI.BS key klen, offset) : more)
+                      | offset < 0 = throwIO $ userError "multi_get_parts: a negative offset"
+                      | otherwise = do
+                          pokeElemOff key_ptrs i (unsafeForeignPtrToPtr key)
+                          pokeElemOff key_lens i (intToCSize klen)
+                          pokeElemOff offsets i (intToCSize offset)
+                          fill (i + 1) more
+                fill 0 asked
+                parts <- BI.mallocByteString (n * len)
+                rc <- withForeignPtr parts $ \parts_ptr ->
+                  throwIfErr "multi_get_parts" $
+                    c_rocksdb_haskell_multi_get_parts_cf
+                      db_ptr
+                      read_opts
+                      cf
+                      (intToCSize n)
+                      (castPtr key_ptrs)
+                      key_lens
+                      offsets
+                      (intToCSize len)
+                      (castPtr parts_ptr)
+                      part_lens
+                      found
+                forM_ asked $ \(BI.BS key _, _) -> touchForeignPtr key
+                when (rc /= 0) $ throwIO $ userError "multi_get_parts: out of memory"
+                -- every part is a slice of the one buffer
+                let slices :: Int -> [Maybe ByteString] -> IO [Maybe ByteString]
+                    slices i acc
+                      | i < 0 = return acc
+                      | otherwise = do
+                          there <- peekElemOff found i
+                          l <- peekElemOff part_lens i
+                          let !part
+                                | there == 0 = Nothing
+                                | otherwise = Just (BI.BS (parts `plusForeignPtr` (i * len)) (cSizeToInt l))
+                          slices (i - 1) (part : acc)
+                slices (n - 1) []
+  where
+    n = length asked
 
 -- | Delete a key from the default column family. Deleting a key that does not
 -- exist is not an error. Throws an 'IOError' on failure.
